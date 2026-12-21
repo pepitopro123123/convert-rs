@@ -74,6 +74,16 @@ Catalog counts: 10 handlers, 42 input formats, 30 output formats. Tests: `conver
 png_webp_test.rs` (7) + `png_to_webp_honours_quality` in `convert-cli/tests/cli_test.rs`.
 Usage: `convert-rs convert image.png --to webp --set quality=70` (GUI uses default 80).
 
+Committed on `master` as `d2b94a6` (handler) and `d20d0ba` (workspace version bumped to 0.2.0),
+annotated tag `v0.2.0` (`7c241af`), both pushed to `https://github.com/pepitopro123123/convert-rs`.
+Release published 2026-12-21T23:50:34Z: `https://github.com/pepitopro123123/convert-rs/releases/tag/v0.2.0`
+(id `492025214`), title "Convert to it! Rust Port v0.2.0", empty body (ADR-019), assets
+`convert-gui.exe` (12,634,112 B, SHA-256 `8ee8b981...`), `convert-rs.exe` (3,012,608 B, SHA-256
+`df42b652...`), `convert-gui.ico` (34,810 B), `convert-v0.2.0-windows-x64.zip` + alias
+`convert-windows-x64.zip` (6,750,219 B), `convert-v0.2.0-sources.zip` (2,324,512 B) and
+`SHA256SUMS.txt` (525 B), all re-downloaded and hash-verified; `v0.1.0` untouched. The binaries
+in `C:\Users\Mysticcc\.local\bin` are still v0.1.0 (not reinstalled yet).
+
 ## Status
 
 Wave 1 (browser-free core of `p2r3/convert`) is **ported and green**. Wave 2 has **ten pure
