@@ -3,9 +3,308 @@
 //! first position). Error wording is generic; the TOON oracle excludes malformed
 //! JSON message text.
 
-use super::value::{JsString, JsonValue};
+use super::value::{JsString, JsonValue, Val, normalize_value};
 use crate::errors::ConvertError;
+use crate::js_json::array_index;
 use indexmap::IndexMap;
+
+fn normalized_number(number: f64) -> Val {
+    if number == 0.0 && number.is_sign_negative() {
+        Val::Number(0.0)
+    } else if !number.is_finite() {
+        Val::Null
+    } else {
+        Val::Number(number)
+    }
+}
+
+/// Fast byte-based `JSON.parse` + `normalizeValue` into `Val`.
+///
+/// Returns `None` for malformed JSON and for lonely surrogate escapes so the
+/// original parser/normalizer reproduces their exact errors.
+struct FastParser<'a> {
+    text: &'a str,
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> FastParser<'a> {
+    fn skip_ws(&mut self) {
+        while let Some(b' ' | b'\t' | b'\n' | b'\r') = self.bytes.get(self.pos) {
+            self.pos += 1;
+        }
+    }
+
+    fn hex4(&mut self) -> Option<u16> {
+        let mut value: u16 = 0;
+        for _ in 0..4 {
+            let byte = *self.bytes.get(self.pos)?;
+            self.pos += 1;
+            let digit = match byte {
+                b'0'..=b'9' => byte - b'0',
+                b'a'..=b'f' => byte - b'a' + 10,
+                b'A'..=b'F' => byte - b'A' + 10,
+                _ => return None,
+            };
+            value = (value << 4) | digit as u16;
+        }
+        Some(value)
+    }
+
+    fn parse_string(&mut self) -> Option<String> {
+        if self.bytes.get(self.pos) != Some(&b'"') {
+            return None;
+        }
+        self.pos += 1;
+        let start = self.pos;
+        let mut out: Option<String> = None;
+        let mut chunk_start = start;
+        loop {
+            let &byte = self.bytes.get(self.pos)?;
+            match byte {
+                b'"' => {
+                    let end = self.pos;
+                    self.pos += 1;
+                    return Some(match out {
+                        Some(mut text) => {
+                            text.push_str(&self.text[chunk_start..end]);
+                            text
+                        }
+                        None => self.text[start..end].to_owned(),
+                    });
+                }
+                b'\\' => {
+                    let capacity = self.text.len().min(64);
+                    let text = out.get_or_insert_with(|| String::with_capacity(capacity));
+                    text.push_str(&self.text[chunk_start..self.pos]);
+                    self.pos += 1;
+                    let escape = *self.bytes.get(self.pos)?;
+                    self.pos += 1;
+                    match escape {
+                        b'"' => text.push('"'),
+                        b'\\' => text.push('\\'),
+                        b'/' => text.push('/'),
+                        b'b' => text.push('\u{08}'),
+                        b'f' => text.push('\u{0c}'),
+                        b'n' => text.push('\n'),
+                        b'r' => text.push('\r'),
+                        b't' => text.push('\t'),
+                        b'u' => {
+                            let unit = self.hex4()?;
+                            let code = if (0xD800..=0xDBFF).contains(&unit) {
+                                if self.bytes.get(self.pos) != Some(&b'\\')
+                                    || self.bytes.get(self.pos + 1) != Some(&b'u')
+                                {
+                                    return None;
+                                }
+                                self.pos += 2;
+                                let low = self.hex4()?;
+                                if !(0xDC00..=0xDFFF).contains(&low) {
+                                    return None;
+                                }
+                                0x10000 + (((unit - 0xD800) as u32) << 10) + ((low - 0xDC00) as u32)
+                            } else if (0xDC00..=0xDFFF).contains(&unit) {
+                                return None;
+                            } else {
+                                unit as u32
+                            };
+                            text.push(char::from_u32(code)?);
+                        }
+                        _ => return None,
+                    }
+                    chunk_start = self.pos;
+                }
+                0x00..=0x1F => return None,
+                _ => self.pos += 1,
+            }
+        }
+    }
+
+    fn parse_number(&mut self) -> Option<Val> {
+        let start = self.pos;
+        let bytes = self.bytes;
+        if bytes.get(self.pos) == Some(&b'-') {
+            self.pos += 1;
+        }
+        match bytes.get(self.pos) {
+            Some(b'0') => {
+                self.pos += 1;
+                if matches!(bytes.get(self.pos), Some(b'0'..=b'9')) {
+                    return None;
+                }
+            }
+            Some(b'1'..=b'9') => {
+                self.pos += 1;
+                while matches!(bytes.get(self.pos), Some(b'0'..=b'9')) {
+                    self.pos += 1;
+                }
+            }
+            _ => return None,
+        }
+        if bytes.get(self.pos) == Some(&b'.') {
+            self.pos += 1;
+            let digits_start = self.pos;
+            while matches!(bytes.get(self.pos), Some(b'0'..=b'9')) {
+                self.pos += 1;
+            }
+            if self.pos == digits_start {
+                return None;
+            }
+        }
+        if matches!(bytes.get(self.pos), Some(b'e') | Some(b'E')) {
+            self.pos += 1;
+            if matches!(bytes.get(self.pos), Some(b'+') | Some(b'-')) {
+                self.pos += 1;
+            }
+            let digits_start = self.pos;
+            while matches!(bytes.get(self.pos), Some(b'0'..=b'9')) {
+                self.pos += 1;
+            }
+            if self.pos == digits_start {
+                return None;
+            }
+        }
+        let number: f64 = self.text[start..self.pos].parse().ok()?;
+        Some(normalized_number(number))
+    }
+
+    fn parse_array(&mut self) -> Option<Val> {
+        self.pos += 1;
+        let mut items = Vec::new();
+        self.skip_ws();
+        if self.bytes.get(self.pos) == Some(&b']') {
+            self.pos += 1;
+            return Some(Val::Array(items));
+        }
+        loop {
+            items.push(self.parse_value()?);
+            self.skip_ws();
+            match self.bytes.get(self.pos) {
+                Some(b',') => self.pos += 1,
+                Some(b']') => {
+                    self.pos += 1;
+                    return Some(Val::Array(items));
+                }
+                _ => return None,
+            }
+        }
+    }
+
+    fn parse_object(&mut self) -> Option<Val> {
+        self.pos += 1;
+        let mut map: IndexMap<String, Val> = IndexMap::new();
+        self.skip_ws();
+        if self.bytes.get(self.pos) == Some(&b'}') {
+            self.pos += 1;
+            return Some(Val::Object(map));
+        }
+        let mut has_index_keys = false;
+        loop {
+            self.skip_ws();
+            if self.bytes.get(self.pos) != Some(&b'"') {
+                return None;
+            }
+            let key = self.parse_string()?;
+            if !has_index_keys && array_index(&key).is_some() {
+                has_index_keys = true;
+            }
+            self.skip_ws();
+            if self.bytes.get(self.pos) != Some(&b':') {
+                return None;
+            }
+            self.pos += 1;
+            let value = self.parse_value()?;
+            map.insert(key, value);
+            self.skip_ws();
+            match self.bytes.get(self.pos) {
+                Some(b',') => self.pos += 1,
+                Some(b'}') => {
+                    self.pos += 1;
+                    break;
+                }
+                _ => return None,
+            }
+        }
+        if has_index_keys {
+            let mut indices: Vec<(u64, String, Val)> = Vec::new();
+            let mut strings: Vec<(String, Val)> = Vec::new();
+            for (key, value) in map {
+                match array_index(&key) {
+                    Some(index) => indices.push((index, key, value)),
+                    None => strings.push((key, value)),
+                }
+            }
+            indices.sort_by_key(|(index, _, _)| *index);
+            let mut ordered = IndexMap::with_capacity(indices.len() + strings.len());
+            for (_, key, value) in indices {
+                ordered.insert(key, value);
+            }
+            for (key, value) in strings {
+                ordered.insert(key, value);
+            }
+            map = ordered;
+        }
+        Some(Val::Object(map))
+    }
+
+    fn parse_value(&mut self) -> Option<Val> {
+        self.skip_ws();
+        match *self.bytes.get(self.pos)? {
+            b'{' => self.parse_object(),
+            b'[' => self.parse_array(),
+            b'"' => self.parse_string().map(Val::String),
+            b't' => {
+                if self.bytes[self.pos..].starts_with(b"true") {
+                    self.pos += 4;
+                    Some(Val::Bool(true))
+                } else {
+                    None
+                }
+            }
+            b'f' => {
+                if self.bytes[self.pos..].starts_with(b"false") {
+                    self.pos += 5;
+                    Some(Val::Bool(false))
+                } else {
+                    None
+                }
+            }
+            b'n' => {
+                if self.bytes[self.pos..].starts_with(b"null") {
+                    self.pos += 4;
+                    Some(Val::Null)
+                } else {
+                    None
+                }
+            }
+            b'-' | b'0'..=b'9' => self.parse_number(),
+            _ => None,
+        }
+    }
+
+    fn parse(mut self) -> Option<Val> {
+        self.skip_ws();
+        let value = self.parse_value()?;
+        self.skip_ws();
+        (self.pos == self.bytes.len()).then_some(value)
+    }
+}
+
+/// `JSON.parse` followed by `normalizeValue`; uses the fast direct path when
+/// possible and falls back to the reference parser for malformed input or
+/// lonely surrogate escapes.
+pub(super) fn parse_json_normalized(text: &str) -> Result<Val, ConvertError> {
+    let fast = FastParser {
+        text,
+        bytes: text.as_bytes(),
+        pos: 0,
+    };
+    if let Some(value) = fast.parse() {
+        return Ok(value);
+    }
+    let json_value = parse_json(text)?;
+    normalize_value(&json_value)
+}
 
 pub(super) fn parse_json(text: &str) -> Result<JsonValue, ConvertError> {
     let chars: Vec<char> = text.chars().collect();

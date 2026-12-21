@@ -1,33 +1,27 @@
 //! Port of `src/handlers/htmlEmbed.ts`: embeds files into a single HTML document.
 
-use crate::common::{change_ext, decode, encode};
+use crate::base64::{append_base64, base64_encoded_len};
+use crate::common::{change_ext, decode};
 use crate::errors::ConvertError;
 use crate::format_handler::{FileData, FileFormat, FormatHandler, HandlerDefinition};
 use crate::formats;
 
-/// WHATWG `Uint8Array.prototype.toBase64()` (standard alphabet with padding).
-fn base64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let b0 = chunk[0] as u32;
-        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
-        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
-        let triple = (b0 << 16) | (b1 << 8) | b2;
-        out.push(ALPHABET[((triple >> 18) & 63) as usize] as char);
-        out.push(ALPHABET[((triple >> 12) & 63) as usize] as char);
-        if chunk.len() > 1 {
-            out.push(ALPHABET[((triple >> 6) & 63) as usize] as char);
-        } else {
-            out.push('=');
-        }
-        if chunk.len() > 2 {
-            out.push(ALPHABET[(triple & 63) as usize] as char);
-        } else {
-            out.push('=');
-        }
+/// Appends HTML-escaped text, matching `text.replace('&').replace('<').replace('>')`.
+fn append_escaped_text(out: &mut Vec<u8>, text: &str) {
+    let bytes = text.as_bytes();
+    let mut start = 0;
+    for (index, &byte) in bytes.iter().enumerate() {
+        let replacement: &[u8] = match byte {
+            b'&' => b"&amp;",
+            b'<' => b"&lt;",
+            b'>' => b"&gt;",
+            _ => continue,
+        };
+        out.extend_from_slice(&bytes[start..index]);
+        out.extend_from_slice(replacement);
+        start = index + 1;
     }
-    out
+    out.extend_from_slice(&bytes[start..]);
 }
 
 /// Port of `htmlEmbedHandler`.
@@ -90,32 +84,52 @@ impl FormatHandler for HtmlEmbedHandler {
             )));
         }
 
-        let mut html = String::from("<meta charset=\"utf-8\">");
+        let encoded_capacity: usize = input_files
+            .iter()
+            .map(|file| {
+                if input_format.internal == "text" || input_format.internal == "svg" {
+                    file.bytes.len() + 64
+                } else {
+                    base64_encoded_len(file.bytes.len()) + input_format.mime.len() * 2 + 128
+                }
+            })
+            .sum();
+        let mut html = Vec::with_capacity(22 + encoded_capacity);
+        html.extend_from_slice(b"<meta charset=\"utf-8\">");
         for input_file in input_files {
             if input_format.internal == "text" {
-                let text = decode(&input_file.bytes)
-                    .replace('&', "&amp;")
-                    .replace('<', "&lt;")
-                    .replace('>', "&gt;");
-                html.push_str(&format!("<pre>{text}</pre>"));
+                let text = decode(&input_file.bytes);
+                html.extend_from_slice(b"<pre>");
+                append_escaped_text(&mut html, &text);
+                html.extend_from_slice(b"</pre>");
             } else if input_format.internal == "svg" {
-                html.push_str(&format!(
-                    "<div><template shadowrootmode=\"open\">{}</template></div><br>",
-                    decode(&input_file.bytes)
-                ));
+                html.extend_from_slice(b"<div><template shadowrootmode=\"open\">");
+                html.extend_from_slice(decode(&input_file.bytes).as_bytes());
+                html.extend_from_slice(b"</template></div><br>");
             } else {
-                let data = base64(&input_file.bytes);
                 let mime = &input_format.mime;
                 if mime.starts_with("image/") {
-                    html.push_str(&format!("<img src=\"data:{mime};base64,{data}\"><br>"));
+                    html.extend_from_slice(b"<img src=\"data:");
+                    html.extend_from_slice(mime.as_bytes());
+                    html.extend_from_slice(b";base64,");
+                    append_base64(&input_file.bytes, &mut html);
+                    html.extend_from_slice(b"\"><br>");
                 } else if mime.starts_with("audio/") {
-                    html.push_str(&format!(
-                        "<audio controls>\n            <source src=\"data:{mime};base64,{data}\" type=\"{mime}\"></source>\n          </audio><br>"
-                    ));
+                    html.extend_from_slice(b"<audio controls>\n            <source src=\"data:");
+                    html.extend_from_slice(mime.as_bytes());
+                    html.extend_from_slice(b";base64,");
+                    append_base64(&input_file.bytes, &mut html);
+                    html.extend_from_slice(b"\" type=\"");
+                    html.extend_from_slice(mime.as_bytes());
+                    html.extend_from_slice(b"\"></source>\n          </audio><br>");
                 } else {
-                    html.push_str(&format!(
-                        "<video controls>\n            <source src=\"data:{mime};base64,{data}\" type=\"{mime}\"></source>\n          </video><br>"
-                    ));
+                    html.extend_from_slice(b"<video controls>\n            <source src=\"data:");
+                    html.extend_from_slice(mime.as_bytes());
+                    html.extend_from_slice(b";base64,");
+                    append_base64(&input_file.bytes, &mut html);
+                    html.extend_from_slice(b"\" type=\"");
+                    html.extend_from_slice(mime.as_bytes());
+                    html.extend_from_slice(b"\"></source>\n          </video><br>");
                 }
             }
         }
@@ -126,7 +140,7 @@ impl FormatHandler for HtmlEmbedHandler {
         Ok(vec![FileData {
             name: change_ext(&first.name, &output_format.extension, ""),
             path: None,
-            bytes: encode(&html),
+            bytes: html,
         }])
     }
 }

@@ -5,6 +5,9 @@
 //! TraversionGraph). The Preact UI, `Converter.ts` and the engine glue stay in TypeScript;
 //! see `rust/MAP.md` and `rust/DECISIONS.md`.
 
+#[global_allocator]
+static GLOBAL_ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 pub mod common;
 pub mod detect_format;
 pub mod errors;
@@ -15,6 +18,7 @@ pub mod priority_queue;
 pub mod settings;
 pub mod traversion_graph;
 
+pub(crate) mod base64;
 pub(crate) mod js_json;
 
 pub mod handlers;

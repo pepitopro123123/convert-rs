@@ -147,44 +147,23 @@ impl FormatHandler for WavebreakHandler {
             let sz = (g * (len as f64 / g).ceil()) as usize;
             let n32 = |value: usize| -> [u8; 4] { (value as u32).to_le_bytes() };
 
-            let mut head1 = Vec::with_capacity(12);
-            head1.extend_from_slice(&[82, 73, 70, 70]);
-            head1.extend_from_slice(&n32(sz + 36));
-            head1.extend_from_slice(&[87, 65, 86, 69]);
-
-            let mut head2 = Vec::with_capacity(24);
-            head2.extend_from_slice(&[
-                102,
-                109,
-                116,
-                32,
-                16,
-                0,
-                0,
-                0,
-                (1.0 + 2.0 * float_format) as u8,
-                0,
-                1,
-                0,
-            ]);
+            let needs_xor = float_format == 0.0 && (mime_at(6) == b'u') != is8;
+            let mut r = Vec::with_capacity(sz + 44);
+            r.extend_from_slice(b"RIFF");
+            r.extend_from_slice(&n32(sz + 36));
+            r.extend_from_slice(b"WAVE");
+            r.extend_from_slice(b"fmt ");
+            r.extend_from_slice(&n32(16));
+            r.extend_from_slice(&[(1.0 + 2.0 * float_format) as u8, 0, 1, 0]);
             let sample_rate = if is8 { 22050.0 } else { 44100.0 };
-            head2.extend_from_slice(&n32(sample_rate as usize));
-            head2.extend_from_slice(&n32((sample_rate * width) as usize));
-            head2.push(w as u8);
-            head2.push(0);
-            head2.push(bd as u8);
-            head2.push(0);
-
-            let mut head3 = Vec::with_capacity(8);
-            head3.extend_from_slice(&[100, 97, 116, 97]);
-            head3.extend_from_slice(&n32(sz));
-
-            let mut r = vec![0u8; sz + 44];
-            r[0..12].copy_from_slice(&head1);
-            r[12..36].copy_from_slice(&head2);
-            r[36..44].copy_from_slice(&head3);
+            r.extend_from_slice(&n32(sample_rate as usize));
+            r.extend_from_slice(&n32((sample_rate * width) as usize));
+            r.extend_from_slice(&[w as u8, 0, bd as u8, 0]);
+            r.extend_from_slice(b"data");
+            r.extend_from_slice(&n32(sz));
 
             if mime_at(9) == b'b' {
+                r.resize(sz + 44, 0);
                 for (i, &byte) in file.bytes.iter().enumerate() {
                     let index = 44 + i + w - 1;
                     let Some(index) = index.checked_sub(2 * (i % w)) else {
@@ -195,10 +174,13 @@ impl FormatHandler for WavebreakHandler {
                     }
                 }
             } else {
-                r[44..44 + len].copy_from_slice(&file.bytes);
+                r.extend_from_slice(&file.bytes);
+                if r.len() < sz + 44 {
+                    r.resize(sz + 44, 0);
+                }
             }
 
-            if float_format == 0.0 && (mime_at(6) == b'u') != is8 {
+            if needs_xor {
                 let mut base = 0;
                 while base < len {
                     let index = 44 + base + w - 1;
