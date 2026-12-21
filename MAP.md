@@ -11,7 +11,8 @@ current handoff.
 - `convert-core/` - hand-ported Rust core library. Wave 1 (browser-free core) is complete;
   wave 2 has ten pure handler modules ported (LZH, textToSource, htmlEmbed, minecraftLang,
   wavebreak, textEncoding + xtencode, curani, exeToBat, bson, toon).
-- `benchmarks/` - handler benchmark harness (`run_benchmarks.ts`, `README.md`): compares the
+- `benchmarks/` - handler benchmark harness (`run_benchmarks.ts`, `README.md`) and README
+  chart renderer (`render_chart.py` → `docs/assets/benchmarks-{light,dark}.png`): compares the
   Rust handlers in-process (`convert-core/examples/bench_handler.rs`) with the upstream
   TypeScript handlers under Bun, verifies outputs by SHA-256, and stores recorded runs under
   `benchmarks/results/` (`2026-12-21-windows-x64.json`: ConvertRS faster in 11/11
