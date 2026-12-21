@@ -17,6 +17,20 @@ Rust source). All 11 scenario outputs were byte-identical between the two engine
 full table and interpretation are in the repository [`README.md`](../README.md#benchmarks);
 the JSON keeps raw samples, medians, output sizes and SHA-256 hashes.
 
+## Chart
+
+The repository README embeds `docs/assets/benchmarks-light.png` and
+`docs/assets/benchmarks-dark.png` via `<picture>` (`prefers-color-scheme`). Both are rendered
+from the recorded JSON by [`render_chart.py`](render_chart.py):
+
+```powershell
+python benchmarks/render_chart.py
+```
+
+With no path argument the script uses the newest `benchmarks/results/*.json`; pass an
+explicit results path to render another run. It requires Python 3 with matplotlib and uses
+Segoe UI when installed (DejaVu Sans otherwise).
+
 ## Methodology
 
 - **Sides.** ConvertRS runs its handler `do_convert` in-process through
