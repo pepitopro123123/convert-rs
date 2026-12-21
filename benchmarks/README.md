@@ -3,6 +3,21 @@
 `run_benchmarks.ts` compares the Rust handlers compiled into ConvertRS with the original
 TypeScript handlers from [`p2r3/convert`](https://github.com/p2r3/convert).
 
+## Recorded run
+
+The committed run is
+[`results/2026-12-20-windows-x64.json`](results/2026-12-20-windows-x64.json), recorded on
+Windows 11 x64 (AMD Ryzen 7 5700X, 16 logical cores, 15.9 GiB RAM) with Bun 1.5.0 and
+rustc 1.100.0, against upstream `p2r3/convert` commit
+`15462552c4728f86f3044abd51c1ef4f191ef78f` and ConvertRS commit
+`bba5318b757764f78cd2d2a7f54577ed53d2678d`.
+
+ConvertRS was faster in 3 of 11 scenarios (Text -> Rust source 4.61x, UTF-8 -> UTF-16 LE
+3.55x, TOON -> JSON 1.29x) and slower in 8. All 11 scenario outputs were byte-identical
+between the two engines. The full table and interpretation are in the repository
+[`README.md`](../README.md#benchmarks); the JSON keeps raw samples, medians, output sizes and
+SHA-256 hashes.
+
 ## Methodology
 
 - **Sides.** ConvertRS runs its handler `do_convert` in-process through
@@ -29,17 +44,17 @@ TypeScript handlers from [`p2r3/convert`](https://github.com/p2r3/convert).
 
 | Id | Handler | Conversion | Input |
 | :-- | :-- | :-- | :-- |
-| `toon-encode` | `toon` | JSON → TOON | `records.json` (~2 MiB) |
-| `toon-decode` | `toon` | TOON → JSON | `records.toon` (~1.3 MiB) |
-| `bson-encode` | `bson` | JSON → BSON | `records.json` (~2 MiB) |
-| `bson-decode` | `bson` | BSON → JSON | `records.bson` (~2 MiB) |
-| `text-encoding-utf16le` | `textEncoding` | UTF-8 text → UTF-16 LE | `text.txt` (2 MiB) |
-| `text-to-source-rust` | `textToSource` | plain text → Rust source | `source.txt` (1 MiB) |
-| `minecraft-lang-encode` | `minecraftLang` | JSON → Minecraft `.lang` | `lang.json` (~1.7 MiB) |
-| `html-embed-png` | `htmlEmbed` | PNG → HTML data URI | `image.png` (4 MiB) |
-| `exe-to-bat` | `exeToBat` | EXE → batch wrapper | `tool.exe` (3 MiB) |
-| `wavebreak-s16le` | `wavebreak` | PCM s16le → WAV | `audio.s16le` (16 MiB) |
-| `curani-ico-cur` | `curani` | ICO → CUR | `icon.ico` (2 MiB) |
+| `toon-encode` | `toon` | JSON → TOON | `records.json` (1.95 MiB) |
+| `toon-decode` | `toon` | TOON → JSON | `records.toon` (1.25 MiB) |
+| `bson-encode` | `bson` | JSON → BSON | `records.json` (1.95 MiB) |
+| `bson-decode` | `bson` | BSON → JSON | `records.bson` (2.00 MiB) |
+| `text-encoding-utf16le` | `textEncoding` | UTF-8 text → UTF-16 LE | `text.txt` (2.00 MiB) |
+| `text-to-source-rust` | `textToSource` | plain text → Rust source | `source.txt` (1.00 MiB) |
+| `minecraft-lang-encode` | `minecraftLang` | JSON → Minecraft `.lang` | `lang.json` (1.68 MiB) |
+| `html-embed-png` | `htmlEmbed` | PNG → HTML data URI | `image.png` (4.00 MiB) |
+| `exe-to-bat` | `exeToBat` | EXE → batch wrapper | `tool.exe` (3.00 MiB) |
+| `wavebreak-s16le` | `wavebreak` | PCM s16le → WAV | `audio.s16le` (16.00 MiB) |
+| `curani-ico-cur` | `curani` | ICO → CUR | `icon.ico` (2.00 MiB) |
 
 ## Reproduce
 

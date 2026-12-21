@@ -135,18 +135,44 @@ The current build compiles **9 handlers**, giving **42 input formats** and **29 
 
 The original web app offers many more handlers, including browser/WASM- and npm-bound ones. Porting status, verified behaviors and known gaps are tracked in [`HANDOFF.md`](HANDOFF.md). The format explorer and CLI catalog update automatically when handlers are registered in `convert-cli`.
 
+## Benchmarks
+
+ConvertRS was benchmarked against the original TypeScript handlers from [`p2r3/convert`](https://github.com/p2r3/convert) at commit `1546255`. Each engine runs its handler in-process on the same deterministic in-memory input: the Rust handler `do_convert` through [`convert-core/examples/bench_handler.rs`](convert-core/examples/bench_handler.rs), and the upstream `doConvert` under Bun 1.5.0. After 3 warmup runs, each scenario records 15 timed conversions and reports the median. Both engines must produce byte-identical output (verified with SHA-256) or the benchmark fails.
+
+| Conversion | Handler | Input | Original TS (ms) | ConvertRS (ms) | Speedup |
+| :-- | :-- | :-- | --: | --: | --: |
+| JSON → TOON | `toon` | `records.json` (1.95 MiB) | 45.28 | 184.30 | 0.25× |
+| TOON → JSON | `toon` | `records.toon` (1.25 MiB) | 134.25 | 104.19 | 1.29× |
+| JSON → BSON | `bson` | `records.json` (1.95 MiB) | 22.37 | 62.08 | 0.36× |
+| BSON → JSON | `bson` | `records.bson` (2.00 MiB) | 41.44 | 98.98 | 0.42× |
+| UTF-8 text → UTF-16 LE | `textEncoding` | `text.txt` (2.00 MiB) | 25.35 | 7.15 | 3.55× |
+| Text → Rust source | `textToSource` | `source.txt` (1.00 MiB) | 33.17 | 7.20 | 4.61× |
+| JSON → Minecraft `.lang` | `minecraftLang` | `lang.json` (1.68 MiB) | 10.85 | 28.08 | 0.39× |
+| PNG → HTML embed | `htmlEmbed` | `image.png` (4.00 MiB) | 1.42 | 14.25 | 0.10× |
+| EXE → batch wrapper | `exeToBat` | `tool.exe` (3.00 MiB) | 1.77 | 11.16 | 0.16× |
+| PCM s16le → WAV | `wavebreak` | `audio.s16le` (16.00 MiB) | 3.30 | 6.76 | 0.49× |
+| ICO → CUR | `curani` | `icon.ico` (2.00 MiB) | 0.11 | 0.71 | 0.15× |
+
+Speedup is original time divided by ConvertRS time; above 1× means ConvertRS is faster.
+
+**ConvertRS is faster in 3 of 11 scenarios and slower in 8.** It wins on Text → Rust source (4.61×), UTF-8 → UTF-16 LE (3.55×) and TOON → JSON (1.29×). The original is faster on the other eight, most sharply on PNG → HTML embed (0.10×), ICO → CUR (0.15×) and EXE → batch wrapper (0.16×), where the TypeScript handlers call native `Buffer` / `Uint8Array` base64 helpers while the Rust paths use straightforward byte loops. TOON encoding, both BSON directions and Minecraft `.lang` encoding also favor the original in their current implementations.
+
+These are **handler-only** numbers from one machine (Windows 11 x64, AMD Ryzen 7 5700X, Rust 1.100.0, Bun 1.5.0): process startup, format detection, graph search, disk I/O, GUI rendering and the original web app's worker/comlink messaging are excluded, and the original runs on Bun's JavaScriptCore JIT without browser overhead. Treat them as a comparison of the current conversion kernels, not end-to-end app latency. Raw samples, environment metadata, output sizes and SHA-256 hashes are in [`benchmarks/results/2026-12-20-windows-x64.json`](benchmarks/results/2026-12-20-windows-x64.json); methodology and reproduction steps are in [`benchmarks/README.md`](benchmarks/README.md).
+
 ## Architecture
 
 ```text
 convert/
 ├── convert-core/   Core library: format catalog, settings and options, MIME normalization,
-│                   format detection, traversal graph, priority queue, 9 handlers, LZH codec
+│                   format detection, traversal graph, priority queue, 9 handlers, LZH codec,
+│                   benchmark handler example
 ├── convert-cli/    convert-rs: handler registry, format resolver, conversion engine,
 │                   text/JSON output, integration tests
 ├── convert-gui/    Native desktop app (egui/eframe 0.38 + rfd 0.18): hand-painted UI,
 │                   format catalog and ranking, worker pipeline, embedded Inter fonts
 ├── settings-rs/    Verification crate for the original Settings.ts semantics with recorded
 │                   cases (separate excluded crate, not part of the default workspace tests)
+├── benchmarks/     Handler benchmark harness, methodology and recorded results
 ├── scripts/        Release packaging (package-release.ps1) and porting-time data generators
 ├── docs/           README assets and application screenshots
 ├── DECISIONS.md    Architecture decision records (ADR-001..ADR-020)
@@ -238,6 +264,7 @@ Fixtures under `convert-core/tests/fixtures/` were generated from the original T
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records (ADR-001..ADR-020) |
 | [`MAP.md`](MAP.md) | Mapping from original TypeScript modules to Rust crates and tests |
 | [`GLOSSARY.md`](GLOSSARY.md) | Original and Rust terminology |
+| [`benchmarks/README.md`](benchmarks/README.md) | Handler benchmark methodology, recorded environment and reproduction steps |
 
 ## Contributing
 

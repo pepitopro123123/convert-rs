@@ -11,6 +11,11 @@ current handoff.
 - `convert-core/` - hand-ported Rust core library. Wave 1 (browser-free core) is complete;
   wave 2 has ten pure handler modules ported (LZH, textToSource, htmlEmbed, minecraftLang,
   wavebreak, textEncoding + xtencode, curani, exeToBat, bson, toon).
+- `benchmarks/` - handler benchmark harness (`run_benchmarks.ts`, `README.md`): compares the
+  Rust handlers in-process (`convert-core/examples/bench_handler.rs`) with the upstream
+  TypeScript handlers under Bun, verifies outputs by SHA-256, and stores recorded runs under
+  `benchmarks/results/` (`2026-12-20-windows-x64.json`: ConvertRS faster in 3/11 scenarios,
+  slower in 8/11, 11/11 outputs byte-identical).
 - `convert-cli/` - native CLI (`convert-rs.exe`): registry of the 9 ported handlers, format
   name resolution/detection, conversion engine (search, dead-end retry, per-step execution,
   strict/relaxed settings), `--json` output. Installed copy at
@@ -114,6 +119,15 @@ Total: 91 tests (34 core + 4 handlers + 8 lzh + 1 text_encoding + 1 curani_exe +
 503/503 gate result. `TO_EBCDIC` was checked mechanically against `extraUTF.ts`: 256/256
 entries identical.
 
+Benchmark harness (2026-12-20, commit `bba5318`): `benchmarks/run_benchmarks.ts` runs 11
+scenarios covering all 9 compiled handlers against a `p2r3/convert` checkout at upstream
+`1546255` (Rust in-process release example vs upstream TypeScript under Bun 1.5.0; 3 warmups,
+15 reps, SHA-256 byte-identical outputs required). Recorded run in
+`benchmarks/results/2026-12-20-windows-x64.json` (Windows 11 x64, Ryzen 7 5700X, rustc
+1.100.0): 11/11 outputs identical; ConvertRS faster in 3/11 (`textToSource` 4.61x,
+`textEncoding` 3.55x, `toon` decode 1.29x), slower in 8/11. No production code changed;
+handler-only numbers exclude startup, graph search, I/O and browser/worker overhead.
+
 Release evidence (2026-12-16, ADR-015): `cargo build --release -p convert-cli` produced
 `target/release/convert-rs.exe` (2,297,856 bytes, SHA-256
 `58EA3D2BA57B3F8095DAD0E724FD53205A2F6BB89597FAFD43B216D8E96FDEDB`), copied identically to
@@ -192,6 +206,9 @@ Cargo is not on the default PATH of the agent shell:
 
 - `cargo test --workspace --no-fail-fast` (from the repository root)
 - `cargo test --workspace` for the short summary
+- `cargo build --release -p convert-core --example bench_handler` then
+  `bun benchmarks/run_benchmarks.ts --upstream <path to p2r3/convert checkout>`
+  (add `--quick` for a smoke run; `--json <file>` to save a run)
 - `rust-anything gate settings-rs` (earlier verified; recorded in `audit.jsonl`)
 - TypeScript oracle scripts used to make fixtures live outside the repo in
   `%LOCALAPPDATA%\Temp\opencode\ts-oracle\` (not required to build or test Rust).

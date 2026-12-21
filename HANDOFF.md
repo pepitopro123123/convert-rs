@@ -34,6 +34,21 @@ and `convert-rs.exe` (2,297,856 B, SHA-256
 `scripts/package-release.ps1` are untouched. Workspace tests: 91 passed (new
 `icon::tests::brand_is_convert_rs_with_orange_app_icon`).
 
+Benchmarks (2026-12-20, branch `feat/convert-rs-branding`, commit `bba5318`): added
+`benchmarks/run_benchmarks.ts`, `benchmarks/README.md` and
+`convert-core/examples/bench_handler.rs`. It compares handler `do_convert`/`doConvert`
+in-process on identical deterministic inputs (Rust release example vs upstream TypeScript
+under Bun 1.5.0, upstream commit `1546255`; 3 warmups, 15 reps, SHA-256 byte-identical
+outputs required). Recorded run in `benchmarks/results/2026-12-20-windows-x64.json`
+(Windows 11 x64, Ryzen 7 5700X, rustc 1.100.0, Bun 1.5.0): 11/11 outputs identical;
+ConvertRS faster in 3/11 (Text -> Rust source 4.61x, UTF-8 -> UTF-16 LE 3.55x, TOON -> JSON
+1.29x) and slower in 8/11 (notably PNG -> HTML embed 0.10x, ICO -> CUR 0.15x, EXE -> batch
+0.16x, JSON -> TOON 0.25x, JSON -> BSON 0.36x, BSON -> JSON 0.42x); see
+README "Benchmarks" for the full table and caveats (handler-only, excludes startup/graph/I/O,
+upstream runs on Bun's JIT without browser/worker overhead). No production code changed;
+`cargo fmt --all -- --check` exit 0; `cargo test --workspace --no-fail-fast` exit 0 (91
+tests); quick benchmark smoke and final detached run exit 0. Not pushed.
+
 ## Status
 
 Wave 1 (browser-free core of `p2r3/convert`) is **ported and green**. Wave 2 has **ten pure
