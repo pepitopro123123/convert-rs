@@ -56,7 +56,9 @@ SIMD base64 and `mimalloc`. New recorded run in
 `benchmarks/results/2026-12-21-windows-x64.json` (same machine/toolchain): 11/11 outputs
 byte-identical; ConvertRS is now faster in all 11 scenarios (1.05x ICO -> CUR up to 5.66x
 Text -> Rust source). README "Benchmarks" and `benchmarks/README.md` were updated to the new
-run.
+run. README now leads with light/dark benchmark charts
+(`docs/assets/benchmarks-light.png`, `docs/assets/benchmarks-dark.png`) rendered from the
+JSON by `benchmarks/render_chart.py`, with the exact table under a collapsible details block.
 
 ## Status
 

@@ -137,6 +137,21 @@ The original web app offers many more handlers, including browser/WASM- and npm-
 
 ## Benchmarks
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmarks-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/benchmarks-light.png">
+    <img src="docs/assets/benchmarks-light.png" alt="Benchmark chart: ConvertRS is faster than the original TypeScript handlers in all 11 scenarios, from 1.05x on ICO to CUR to 5.66x on Text to Rust source." width="860">
+  </picture>
+</p>
+
+**ConvertRS is faster in all 11 scenarios** — from 1.05× on ICO → CUR to 5.66× on Text → Rust source — and all 11 outputs are byte-identical (SHA-256) between the two engines.
+
+These are **handler-only** medians from one machine (Windows 11 x64, AMD Ryzen 7 5700X, Rust 1.100.0, Bun 1.5.0): process startup, format detection, graph search, disk I/O, GUI rendering and the original web app's worker/comlink messaging are excluded, and the original TypeScript handlers run on Bun's JavaScriptCore JIT without browser overhead. Treat them as a comparison of the current conversion kernels, not end-to-end app latency. Raw samples, environment metadata, output sizes and SHA-256 hashes are in [`benchmarks/results/2026-12-21-windows-x64.json`](benchmarks/results/2026-12-21-windows-x64.json); methodology and reproduction steps are in [`benchmarks/README.md`](benchmarks/README.md).
+
+<details>
+<summary><strong>Exact numbers and full benchmark table</strong></summary>
+
 ConvertRS was benchmarked against the original TypeScript handlers from [`p2r3/convert`](https://github.com/p2r3/convert) at commit `1546255`. Each engine runs its handler in-process on the same deterministic in-memory input: the Rust handler `do_convert` through [`convert-core/examples/bench_handler.rs`](convert-core/examples/bench_handler.rs), and the upstream `doConvert` under Bun 1.5.0. After 3 warmup runs, each scenario records 15 timed conversions and reports the median. Both engines must produce byte-identical output (verified with SHA-256) or the benchmark fails.
 
 | Conversion | Handler | Input | Original TS (ms) | ConvertRS (ms) | Speedup |
@@ -153,11 +168,9 @@ ConvertRS was benchmarked against the original TypeScript handlers from [`p2r3/c
 | PCM s16le → WAV | `wavebreak` | `audio.s16le` (16.00 MiB) | 2.60 | 0.66 | 3.92× |
 | ICO → CUR | `curani` | `icon.ico` (2.00 MiB) | 0.09 | 0.08 | 1.05× |
 
-Speedup is original time divided by ConvertRS time; above 1× means ConvertRS is faster.
+Speedup is original time divided by ConvertRS time; above 1× means ConvertRS is faster. ICO → CUR is the closest at 1.05×, where both sides are dominated by copying the 2 MiB output buffer. The charts in the README are rendered from this recorded JSON with [`benchmarks/render_chart.py`](benchmarks/render_chart.py).
 
-**ConvertRS is faster in all 11 scenarios.** The largest gains are Text → Rust source (5.66×), UTF-8 → UTF-16 LE (5.20×), BSON → JSON (4.08×), EXE → batch wrapper (4.07×), PCM s16le → WAV (3.92×) and PNG → HTML embed (3.73×). ICO → CUR is the closest at 1.05×, where both sides are dominated by copying the 2 MiB output buffer. All 11 outputs remain byte-identical between the two engines.
-
-These are **handler-only** numbers from one machine (Windows 11 x64, AMD Ryzen 7 5700X, Rust 1.100.0, Bun 1.5.0): process startup, format detection, graph search, disk I/O, GUI rendering and the original web app's worker/comlink messaging are excluded, and the original runs on Bun's JavaScriptCore JIT without browser overhead. Treat them as a comparison of the current conversion kernels, not end-to-end app latency. Raw samples, environment metadata, output sizes and SHA-256 hashes are in [`benchmarks/results/2026-12-21-windows-x64.json`](benchmarks/results/2026-12-21-windows-x64.json); methodology and reproduction steps are in [`benchmarks/README.md`](benchmarks/README.md).
+</details>
 
 ## Architecture
 
