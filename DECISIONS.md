@@ -722,3 +722,38 @@ Consequences:
 - Future releases repeat: commit docs/code, tag `vX.Y.Z`, push, create/publish the release
   with an empty body, run `scripts\package-release.ps1 -Version X.Y.Z -SkipBuild` (or without
   `-SkipBuild` for a fresh build), upload the seven assets and re-verify downloaded hashes.
+
+## ADR-020: Product rebrand to ConvertRS with an orange logo
+
+Status: accepted (2026-12-20). Supersedes the naming/color parts of ADR-017; all other
+ADR-017 layout and behavior decisions remain.
+
+Context: the user asked for the app logo to use an orange style and for the product name to
+change to **ConvertRS**. The desktop app still mirrored the original "Convert to it!" brand
+from `p2r3/convert`, including the window title, the in-app logo text, the Help heading, the
+README title and a blue icon.
+
+Decision:
+
+- Product/brand name in the GUI and documentation: **ConvertRS** (window title, app name,
+  header/upload logo text, Help heading, README title and alt text). The original project is
+  still credited as "Convert to it!" by p2r3 in the README credits and Help content.
+- Logo color: orange. The vector rotate-arrows logo in the UI uses `#F97316` (`LOGO_ORANGE`
+  in `convert-gui/src/icon.rs`, alongside `BRAND_NAME = "ConvertRS"`); the procedural 256x256 RGBA window icon uses a
+  `#FB923C -> #EA580C` vertical gradient with white arrows, and `docs/assets/icon.png` is
+  recolored with the same gradient. The rest of the UI palette (primary `#2383e2`) is
+  unchanged.
+- Identifiers stay stable: crate/binary names `convert-gui` / `convert-rs`, executables
+  `convert-gui.exe` / `convert-rs.exe`, the packaged icon name `convert-gui.ico`, and
+  `scripts/package-release.ps1` are not renamed. This keeps CLI tests
+  (`CARGO_BIN_EXE_convert-rs`), release asset names and download URLs valid.
+
+Consequences:
+
+- The desktop app and README show the ConvertRS brand; users who prefer the original name
+  still find the attribution and the upstream links.
+- The next release must rebuild both executables and package the regenerated orange
+  `convert-gui.ico`; the existing `v0.1.0` release assets are unchanged and remain titled
+  "Convert to it! Rust Port v0.1.0".
+- `docs/screenshots/*.png` must be recaptured from the rebuilt GUI (blue logo/old title
+  otherwise).

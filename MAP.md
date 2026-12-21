@@ -59,7 +59,7 @@ current handoff.
 | `src/handlers/` (remaining) | - | deferred | - | inventory in `HANDOFF.md`; browser/WASM/npm-bound or require `common/{gzip,zip,wav}.ts` first |
 | `src/Converter.ts` (per-step `doConvert`), `src/main.ts` (search flow) | `convert-cli` (`src/engine.rs`, `src/registry.rs`, `src/resolve.rs`) | done (ADR-013..015) | `convert-cli/tests/cli_test.rs` (12 tests) | `Registry` (9 handlers, 60 choices), `Engine::{search, convert}`: best-tier name resolution, UI-style loose detection, target handler fallback, strict/relaxed settings + `target_accepts_settings` pre-check, dead-end prefix retry (`MAX_PATH_ATTEMPTS = 1024`), handler-local formats, sanitize/dropped-option warnings, folder copy, empty-output checks |
 | CLI front end (`convert-rs.exe`) | `convert-cli` (`src/lib.rs`, `src/main.rs`) | done (ADR-013) | `convert-cli/tests/cli_test.rs` | commands `convert`, `search`, `detect`, `list formats`, `list handlers`, `help`, `version`; `--json`, `--debug`, `--simple`, `--strict-settings`, `--overwrite`, `--set`; exit 0/1/2; release exe installed in `.local\bin\convert-rs.exe` (named `-rs` to avoid Windows' system32 `convert.exe`) |
-| Native desktop GUI (`convert-gui.exe`) | `convert-gui` (`main.rs`, `app.rs`, `app/paint.rs`, `widgets.rs`, `theme.rs`, `icon.rs`, `catalog.rs`, `job.rs`, `assets/`) | done (ADR-016, redesigned per ADR-017) | `cargo test -p convert-gui` (14 unit tests: 9 `catalog.rs` + 5 `job.rs`) + real-click screenshot runs (`gui-steps.ps1`) | egui/eframe 0.38 (glow) + rfd 0.18; window "Convert to it!" 1280x900 (min 780x600); manual painting with `Hit`/`Action` hit-testing and real `TextEdit`s for search/output folder; upload page, pick/explorer page (56px header, From→To pills, 200ms debounced search + type-to-search + keyboard grid navigation, 14 category chips, responsive card grid, bottom action bar with file badges + Back/Next/Convert), 320px settings panel (output folder, Rename/Overwrite, format section), run screen (file badge, title/detail, striped progress metrics card, logs, pause/discard/Save/Try again), Invalid/Help/Settings popups (settings card 704x576), full-page drop overlay, footer; Inter 100..800 embedded, light/dark palettes from original CSS tokens; release exe 12,026,368 B SHA-256 `36DF478D...C74881` installed in `.local\bin\convert-gui.exe` + `convert-gui.ico`; desktop shortcut `convert.lnk` opens it |
+| Native desktop GUI (`convert-gui.exe`) | `convert-gui` (`main.rs`, `app.rs`, `app/paint.rs`, `widgets.rs`, `theme.rs`, `icon.rs`, `catalog.rs`, `job.rs`, `assets/`) | done (ADR-016, redesigned per ADR-017) | `cargo test -p convert-gui` (15 unit tests: 9 `catalog.rs` + 5 `job.rs` + 1 `icon.rs`) + real-click screenshot runs (`gui-steps.ps1`) | egui/eframe 0.38 (glow) + rfd 0.18; window "ConvertRS" 1280x900 (min 780x600); manual painting with `Hit`/`Action` hit-testing and real `TextEdit`s for search/output folder; upload page, pick/explorer page (56px header, From→To pills, 200ms debounced search + type-to-search + keyboard grid navigation, 14 category chips, responsive card grid, bottom action bar with file badges + Back/Next/Convert), 320px settings panel (output folder, Rename/Overwrite, format section), run screen (file badge, title/detail, striped progress metrics card, logs, pause/discard/Save/Try again), Invalid/Help/Settings popups (settings card 704x576), full-page drop overlay, footer; Inter 100..800 embedded, light/dark palettes from original CSS tokens; release exe 12,026,368 B SHA-256 `36DF478D...C74881` installed in `.local\bin\convert-gui.exe` + `convert-gui.ico`; desktop shortcut `convert.lnk` opens it |
 | `src/ui/popularity.json`, `FormatRanking.ts`, `FormatExplorer` logic | `convert-gui/src/catalog.rs` | done (ADR-017) | `catalog.rs` 9 tests | 42 unique input / 29 unique target formats deduped by identifier from the 9 compiled handlers (60 choices); embedded `assets/popularity.json`; `explorer_rows` rank formula, match-rank ordering, category/search filters, `detect_file`/`auto_select` |
 | `src/ui/**`, `src/worker.ts`, build tooling (`scripts/build/**`, `buildCache.js`, `recipe/**`) | - | out of scope (ADR-001) | - | Preact UI / worker glue / build tooling are not ported; the native GUI mirrors the web UI's screens and behavior instead (ADR-016/ADR-017) |
 
@@ -102,14 +102,15 @@ current handoff.
   overrides/`--handler`/multi-file, JSON<->BSON round trip + malformed BSON error, JSON<->TOON
   round trip + duplicate-key `ToonDecodeError` + malformed JSON, usage/runtime errors and JSON
   error bodies).
-- `convert-gui` unit tests: 14 tests — `src/catalog.rs` 9 (deduplicated counts 42/29, embedded
+- `convert-gui` unit tests: 15 tests — `src/catalog.rs` 9 (deduplicated counts 42/29, embedded
   popularity parsing, `.toon`/`.json` detection + auto-selection, explorer filtering/show-all,
   To-specific ordering/exclusion, search/category filters, search term normalization) and
   `src/job.rs` 5 (numbered output names, size formatting, TOON->JSON next to input + rename +
-  overwrite, custom output dir creation, invalid TOON error with no output written).
+  overwrite, custom output dir creation, invalid TOON error with no output written) and
+  `src/icon.rs` 1 (orange app icon gradient, white arrows, ConvertRS brand constants).
 
-Total: 90 tests (34 core + 4 handlers + 8 lzh + 1 text_encoding + 1 curani_exe +
-2 bson + 3 toon + 11 traversion + 12 CLI + 14 GUI), exit 0. `settings-rs` keeps its recorded
+Total: 91 tests (34 core + 4 handlers + 8 lzh + 1 text_encoding + 1 curani_exe +
+2 bson + 3 toon + 11 traversion + 12 CLI + 15 GUI), exit 0. `settings-rs` keeps its recorded
 503/503 gate result. `TO_EBCDIC` was checked mechanically against `extraUTF.ts`: 256/256
 entries identical.
 

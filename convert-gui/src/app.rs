@@ -1,5 +1,5 @@
-//! State, input handling and background conversion worker for the desktop port
-//! of the "Convert to it!" UI. All painting lives in the child module `paint`.
+//! State, input handling and background conversion worker for the ConvertRS
+//! desktop UI. All painting lives in the child module `paint`.
 
 mod paint;
 

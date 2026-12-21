@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/icon.png" alt="Convert to it! app icon" width="104" />
+<img src="docs/assets/icon.png" alt="ConvertRS app icon" width="104" />
 
-# Convert to it! — Native Rust Port
+# ConvertRS — Native Rust Port
 
 **Truly universal, on-device file converter — a native desktop app and CLI written in pure Rust.**
 
@@ -10,7 +10,7 @@
 [![License](https://img.shields.io/badge/license-GPL--2.0--or--later-2ea043?style=flat-square)](LICENSE)
 [![Rust edition](https://img.shields.io/badge/rust-edition%202024-dea584?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4?style=flat-square&logo=windows&logoColor=white)](#download)
-[![Tests](https://img.shields.io/badge/tests-90%20passing-2ea043?style=flat-square)](#testing--verification)
+[![Tests](https://img.shields.io/badge/tests-91%20passing-2ea043?style=flat-square)](#testing--verification)
 
 <br />
 
@@ -19,7 +19,7 @@
 
 <br /><br />
 
-<img src="docs/screenshots/formats.png" alt="Convert to it! native desktop app showing the format explorer with 29 output formats" width="860" />
+<img src="docs/screenshots/formats.png" alt="ConvertRS native desktop app showing the format explorer with 29 output formats" width="860" />
 
 <sub>The native format explorer — every format shown is compiled into the application.</sub>
 
@@ -27,7 +27,7 @@
 
 ## Overview
 
-This repository is a native Rust port of [p2r3/convert](https://github.com/p2r3/convert). One conversion engine powers two front ends: **convert-gui**, a desktop application that mirrors the original "Convert to it!" screens and workflow, and **convert-rs**, a scriptable command-line converter.
+This repository is **ConvertRS**, a native Rust port of [p2r3/convert](https://github.com/p2r3/convert). One conversion engine powers two front ends: **convert-gui**, a desktop application that mirrors the original "Convert to it!" screens and workflow, and **convert-rs**, a scriptable command-line converter.
 
 This fork is a Rust-only repository. The original web app source is not included here — it remains upstream at [p2r3/convert](https://github.com/p2r3/convert) and runs at [convert.to.it](https://convert.to.it/).
 
@@ -62,8 +62,8 @@ Grab the latest Windows x64 build from the [Releases](https://github.com/pepitop
 ## Desktop GUI
 
 <p align="center">
-  <img src="docs/screenshots/upload.png" alt="Convert to it! upload screen" width="49%">
-  <img src="docs/screenshots/run.png" alt="Convert to it! finished conversion screen" width="49%">
+  <img src="docs/screenshots/upload.png" alt="ConvertRS upload screen" width="49%">
+  <img src="docs/screenshots/run.png" alt="ConvertRS finished conversion screen" width="49%">
 </p>
 <p align="center"><sub>Left: upload screen. Right: a finished conversion with its route and logs.</sub></p>
 
@@ -149,7 +149,7 @@ convert/
 │                   cases (separate excluded crate, not part of the default workspace tests)
 ├── scripts/        Release packaging (package-release.ps1) and porting-time data generators
 ├── docs/           README assets and application screenshots
-├── DECISIONS.md    Architecture decision records (ADR-001..ADR-019)
+├── DECISIONS.md    Architecture decision records (ADR-001..ADR-020)
 ├── HANDOFF.md      Status, verification evidence, next steps and gotchas
 ├── MAP.md          Source-to-Rust mapping per module
 └── GLOSSARY.md     Glossary of original and Rust names
@@ -201,7 +201,7 @@ SHA256SUMS.txt
 
 ## Testing & verification
 
-The workspace test suite has **90 tests** and passes from the clean Rust-only tree:
+The workspace test suite has **91 tests** and passes from the clean Rust-only tree:
 
 ```powershell
 cargo test --workspace --no-fail-fast
@@ -218,8 +218,8 @@ cargo test --workspace --no-fail-fast
 | `bson` | 2 | 210 oracle cases and malformed-input checks |
 | `toon` | 3 | 605 oracle cases, malformed input and MIME errors |
 | Traversal graph | 11 | Search cost and candidate ordering |
-| `convert-gui` unit | 14 | Catalog counts, detection, search, ranking, job pipeline |
-| **Total** | **90** | |
+| `convert-gui` unit | 15 | Catalog counts, detection, search, ranking, job pipeline, orange brand icon |
+| **Total** | **91** | |
 
 Fixtures under `convert-core/tests/fixtures/` were generated from the original TypeScript oracles and kept as read-only evidence. The separate `settings-rs` crate records its own 503-case verification gate.
 
@@ -235,7 +235,7 @@ Fixtures under `convert-core/tests/fixtures/` were generated from the original T
 | Document | What it covers |
 | :-- | :-- |
 | [`HANDOFF.md`](HANDOFF.md) | Current port status, verified behavior, next steps and gotchas |
-| [`DECISIONS.md`](DECISIONS.md) | Architecture decision records (ADR-001..ADR-019) |
+| [`DECISIONS.md`](DECISIONS.md) | Architecture decision records (ADR-001..ADR-020) |
 | [`MAP.md`](MAP.md) | Mapping from original TypeScript modules to Rust crates and tests |
 | [`GLOSSARY.md`](GLOSSARY.md) | Original and Rust terminology |
 
