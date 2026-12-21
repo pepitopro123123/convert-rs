@@ -13,7 +13,7 @@
 use convert_core::format_handler::{FileData, FileFormat, FormatHandler};
 use convert_core::handlers::{
     bson::BsonHandler, curani::CurAniHandler, exe_to_bat::ExeToBatHandler,
-    html_embed::HtmlEmbedHandler, minecraft_lang::MinecraftLangHandler,
+    html_embed::HtmlEmbedHandler, minecraft_lang::MinecraftLangHandler, png_webp::PngWebpHandler,
     text_encoding::TextEncodingHandler, text_to_source::TextToSourceHandler, toon::ToonHandler,
     wavebreak::WavebreakHandler,
 };
@@ -27,6 +27,7 @@ fn create_handler(name: &str) -> Option<Box<dyn FormatHandler>> {
         "exeToBat" => Some(Box::new(ExeToBatHandler::new())),
         "htmlEmbed" => Some(Box::new(HtmlEmbedHandler::new())),
         "minecraftLang" => Some(Box::new(MinecraftLangHandler::new())),
+        "pngWebp" => Some(Box::new(PngWebpHandler::new())),
         "textEncoding" => Some(Box::new(TextEncodingHandler::new())),
         "textToSource" => Some(Box::new(TextToSourceHandler::new())),
         "toon" => Some(Box::new(ToonHandler::new())),

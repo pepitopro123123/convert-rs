@@ -21,7 +21,7 @@
 
 <br /><br />
 
-<img src="docs/screenshots/formats.png" alt="ConvertRS native desktop app showing the format explorer with 29 output formats" width="860" />
+<img src="docs/screenshots/formats.png" alt="ConvertRS native desktop app showing the format explorer with 30 output formats" width="860" />
 
 <sub>The native format explorer — every format shown is compiled into the application.</sub>
 
@@ -33,7 +33,7 @@ This repository is **ConvertRS**, a native Rust port of [p2r3/convert](https://g
 
 This standalone repository is Rust-only. The original web app source is not included here — it remains upstream at [p2r3/convert](https://github.com/p2r3/convert) and runs at [convert.to.it](https://convert.to.it/).
 
-**No Electron, no Node.js, no browser.** The interface is painted natively with [egui/eframe](https://github.com/emilk/egui), and format detection, route search, settings handling and every handler are implemented in pure Rust.
+**No Electron, no Node.js, no browser.** The interface is painted natively with [egui/eframe](https://github.com/emilk/egui), and format detection, route search, settings handling and every handler are implemented in Rust (the native PNG → WebP handler links the bundled libwebp encoder).
 
 ## Highlights
 
@@ -132,7 +132,7 @@ wrote out\sample.bson (30 bytes)
 
 ## Supported formats
 
-The current build compiles **9 handlers**, giving **42 input formats** and **29 output formats** after deduplicating by format identifier. Conversions can chain steps through the handler graph to reach a target format.
+The current build compiles **10 handlers**, giving **42 input formats** and **30 output formats** after deduplicating by format identifier. Conversions can chain steps through the handler graph to reach a target format.
 
 | Handler | Converts | Details |
 | :-- | :-- | :-- |
@@ -141,6 +141,7 @@ The current build compiles **9 handlers**, giving **42 input formats** and **29 
 | `exeToBat` | EXE → Windows batch | Emits a self-extracting `.bat` wrapper with a Base64 payload decoded through `certutil`. |
 | `htmlEmbed` | PNG, JPEG, WebP, GIF, SVG, plain text, MP4, MP3 → HTML | Packages media as a single self-contained HTML file. |
 | `minecraftLang` | JSON ↔ Minecraft `.lang` | Preserves JavaScript property order when converting language files. |
+| `pngWebp` | PNG → WebP | Native handler: decodes PNG in Rust and encodes lossy WebP with libwebp. Uses the shared `quality` setting (1–100, default 80); opaque images drop alpha and transparent ones emit RGBA. |
 | `textEncoding` | Plain-text encodings | Includes UTF-8 (with or without BOM), UTF-16 LE/BE, UTF-32 LE/BE, UTF-1, UTF-7, UTF-8-Mod and UTF-EBCDIC, plus a generic text format. |
 | `textToSource` | Plain text → source code | Emits Python, JavaScript, C, C++, Go, Windows batch, shell, C# or Rust source containing the input text. |
 | `toon` | JSON ↔ TOON | Token-Oriented Object Notation encoder and decoder with strict defaults and line-numbered diagnostics. |
@@ -190,7 +191,7 @@ Speedup is original time divided by ConvertRS time; above 1× means ConvertRS is
 ```text
 convert/
 ├── convert-core/   Core library: format catalog, settings and options, MIME normalization,
-│                   format detection, traversal graph, priority queue, 9 handlers, LZH codec,
+│                   format detection, traversal graph, priority queue, 10 handlers, LZH codec,
 │                   benchmark handler example
 ├── convert-cli/    convert-rs: handler registry, format resolver, conversion engine,
 │                   text/JSON output, integration tests
@@ -253,7 +254,7 @@ SHA256SUMS.txt
 
 ## Testing & verification
 
-The workspace test suite has **91 tests** and passes from the clean Rust-only tree:
+The workspace test suite has **99 tests** and passes from the clean Rust-only tree:
 
 ```powershell
 cargo test --workspace --no-fail-fast
@@ -261,9 +262,10 @@ cargo test --workspace --no-fail-fast
 
 | Suite | Tests | Coverage |
 | :-- | --: | :-- |
-| `convert-cli` integration | 12 | Convert, search, detect, lists, settings, errors, output handling |
+| `convert-cli` integration | 13 | Convert, search, detect, lists, settings, PNG → WebP, errors, output handling |
 | `convert-core` unit | 34 | Core API, formats, settings, detection, priority queue, traversal graph |
 | Handler integration | 4 | Recorded oracle cases across handlers |
+| `pngWebp` | 7 | PNG variants (RGBA, RGB, grayscale), quality setting, alpha handling, errors |
 | `lzh` codec | 8 | LZH decoding and encoding fixtures |
 | `textEncoding` | 1 | 293 oracle cases |
 | `curani` + `exeToBat` | 1 | 116 oracle cases |
@@ -271,13 +273,13 @@ cargo test --workspace --no-fail-fast
 | `toon` | 3 | 605 oracle cases, malformed input and MIME errors |
 | Traversal graph | 11 | Search cost and candidate ordering |
 | `convert-gui` unit | 15 | Catalog counts, detection, search, ranking, job pipeline, orange brand icon |
-| **Total** | **91** | |
+| **Total** | **99** | |
 
 Fixtures under `convert-core/tests/fixtures/` were generated from the original TypeScript oracles and kept as read-only evidence. The separate `settings-rs` crate records its own 503-case verification gate.
 
 ## Known limitations
 
-- **Partial handler coverage.** Nine handlers are ported. The upstream web app has additional handlers that depend on browser/WASM or npm-only packages; those are not part of this build yet.
+- **Partial handler coverage.** Ten handlers are compiled in: the nine ported from upstream plus the native `pngWebp` handler. The upstream web app has additional handlers that depend on browser/WASM or npm-only packages; those are not part of this build yet.
 - **Unsigned Windows binaries.** Builds currently target Windows x64 only and are not code-signed, so SmartScreen may warn on first launch.
 - **Same-extension batches.** Files added to one GUI conversion batch must share the same extension.
 - **CLI naming.** The binary is named `convert-rs.exe` to avoid colliding with Windows' built-in `convert.exe`.

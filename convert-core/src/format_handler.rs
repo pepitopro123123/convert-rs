@@ -283,6 +283,18 @@ pub trait FormatHandler {
         input_format: &FileFormat,
         output_format: &FileFormat,
     ) -> Result<Vec<FileData>, ConvertError>;
+
+    /// Performs the conversion with the step's sanitized options (what `ctx.options` is in the
+    /// browser handlers). Handlers that do not declare options keep the plain [`Self::do_convert`].
+    fn do_convert_with_options(
+        &mut self,
+        input_files: &[FileData],
+        input_format: &FileFormat,
+        output_format: &FileFormat,
+        _options: &ConvertOptions,
+    ) -> Result<Vec<FileData>, ConvertError> {
+        self.do_convert(input_files, input_format, output_format)
+    }
 }
 
 /// `stripHandler(handler)`: copies the display-relevant fields of a handler definition.

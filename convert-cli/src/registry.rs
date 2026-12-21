@@ -14,6 +14,7 @@ use convert_core::handlers::curani::CurAniHandler;
 use convert_core::handlers::exe_to_bat::ExeToBatHandler;
 use convert_core::handlers::html_embed::HtmlEmbedHandler;
 use convert_core::handlers::minecraft_lang::MinecraftLangHandler;
+use convert_core::handlers::png_webp::PngWebpHandler;
 use convert_core::handlers::text_encoding::TextEncodingHandler;
 use convert_core::handlers::text_to_source::TextToSourceHandler;
 use convert_core::handlers::toon::ToonHandler;
@@ -54,6 +55,7 @@ fn create_handlers() -> Vec<Box<dyn FormatHandler>> {
         Box::new(ExeToBatHandler::new()),
         Box::new(HtmlEmbedHandler::new()),
         Box::new(MinecraftLangHandler::new()),
+        Box::new(PngWebpHandler::new()),
         Box::new(TextEncodingHandler::new()),
         Box::new(TextToSourceHandler::new()),
         Box::new(ToonHandler::new()),

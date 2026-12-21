@@ -475,8 +475,8 @@ mod tests {
         assert_eq!(from_ids.len(), catalog.from.len());
         assert_eq!(to_ids.len(), catalog.to.len());
         assert_eq!(catalog.from.len(), 42, "input formats");
-        assert_eq!(catalog.to.len(), 29, "output formats");
-        assert_eq!(catalog.handler_count, 9);
+        assert_eq!(catalog.to.len(), 30, "output formats");
+        assert_eq!(catalog.handler_count, 10);
     }
 
     #[test]

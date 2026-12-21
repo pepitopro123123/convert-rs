@@ -60,6 +60,20 @@ run. README now leads with light/dark benchmark charts
 (`docs/assets/benchmarks-light.png`, `docs/assets/benchmarks-dark.png`) rendered from the
 JSON by `benchmarks/render_chart.py`, with the exact table under a collapsible details block.
 
+## Native PNG -> WebP handler (2026-12-21)
+
+Added `pngWebp` (native to ConvertRS, not an upstream port): `convert-core/src/handlers/png_webp.rs`,
+registered in `convert-cli/src/registry.rs` between `minecraftLang` and `textEncoding`. Input
+`png` (`image/png`), output `webp` (`image/webp`) with the shared `quality` option (1-100,
+default 80). Decodes PNG with `png` 0.18 (`EXPAND | STRIP_16`, RGBA/RGB/grayscale/grayscale-alpha;
+opaque images drop alpha), encodes lossy WebP with `webp` 0.3.1 (`libwebp-sys` 0.9.6 bundled,
+statically compiled; default features off). `FormatHandler` gained
+`do_convert_with_options(..., &ConvertOptions)` with a default delegating to `do_convert`; the
+engine now calls it with the step's sanitized options, so handlers can honour format options.
+Catalog counts: 10 handlers, 42 input formats, 30 output formats. Tests: `convert-core/tests/
+png_webp_test.rs` (7) + `png_to_webp_honours_quality` in `convert-cli/tests/cli_test.rs`.
+Usage: `convert-rs convert image.png --to webp --set quality=70` (GUI uses default 80).
+
 ## Status
 
 Wave 1 (browser-free core of `p2r3/convert`) is **ported and green**. Wave 2 has **ten pure

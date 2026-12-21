@@ -11,7 +11,7 @@ pub mod resolve;
 use convert_core::detect_format::{FileLike, FormatMatch};
 use convert_core::format_handler::FileData;
 use convert_core::formats::{self, Category, FormatCategory, FormatDefinition};
-use convert_core::settings::ConvertOptions;
+use convert_core::settings::{ConvertOptions, FormatOptions};
 use convert_core::traversion_graph::CostEntryWithStep;
 use engine::{ConvertRequest, Engine, SearchRequest, StepSummary};
 use registry::{FormatChoice, Registry};
@@ -179,6 +179,8 @@ struct AvailableFormatJson {
     to: bool,
     lossless: bool,
     identifier: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    options: Option<FormatOptions>,
 }
 
 #[derive(Debug, Serialize)]
@@ -517,6 +519,7 @@ fn list_formats(args: &[String]) -> Result<(), CliError> {
                     to: choice.format.to,
                     lossless: choice.format.lossless,
                     identifier: choice.identifier(),
+                    options: choice.format.options.clone(),
                 })
                 .collect();
             return print_json(&rows);

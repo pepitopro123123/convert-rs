@@ -714,10 +714,11 @@ impl<'a> Engine<'a> {
                 handler_name
             ));
 
-            let result = self.registry.handlers[handler_index].do_convert(
+            let result = self.registry.handlers[handler_index].do_convert_with_options(
                 &files,
                 &input_format,
                 &output_format,
+                &sanitized,
             );
             let mut output_files = match result {
                 Ok(output_files) => output_files,

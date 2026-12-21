@@ -104,6 +104,10 @@ const CUR_HEX: &str =
     "000002000200ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8f";
 /// 122-byte single-frame `.ani` from the curani oracle fixture (`cur->ani` output).
 const ANI_HEX: &str = "524946467200000041434f4e616e696824000000240000000100000001000000000000000000000000000000000000000b000000010000004c4953543a0000006672616d69636f6e2e000000000002000200ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8f";
+/// 8x8 RGBA PNG with transparent pixels (random pixels, fixed seed).
+const PNG_RGBA_HEX: &str = "89504e470d0a1a0a0000000d4948445200000008000000080806000000c40fbe8b0000011349444154789c010801f7fe00a54dca00182530ffbb1d6dff132cdeffd6237bff2ed91e003f721fffcb1971ff01174494ffbf05a800c713f800c362fd00c0603801debc37fff00e1900ab97a300007c2999fffdafe5ff93253cffd654af004dfad7ff1427a0ffaeb3feffe9232fff020ec9880022efff00fea07501359806ff094125000a48f30094cbcd00dfdbfa0102cbf3ac006fa8f801fd0f06ffb78a9800d41f510058087300b6dfbb01c80421ff00d6bda300401be9ffc8cbccffc935f6ffcd1f61ff226ae1005338aeff1a3400ff004d33baff0d246affc04c81ffb1baf2ff3e3bf900eef5f7ff9f2b49ff34af87ff01f5520bff74674000a4dfe3007823270131b753ffbcf1d2005b11ec002f42a8006ecb81cfed51699b0000000049454e44ae426082";
+/// 8x8 RGB PNG without alpha.
+const PNG_RGB_HEX: &str = "89504e470d0a1a0a0000000d49484452000000080000000808020000004b6d29dc000000d349444154789c01c80037ff000e8ff18463b0e4b2ba29703474f064ac68f700f5b02b3dc60066f45bdeaa2ccaedcd2b5157410e4dee4af2b34f430a07340147de6325301d0087fb3aef5b9d9bdfa7b88d63329f10f96b005848f23d1fa6f7361d7f618d1532e70e20e2a6668de7f47e042c1ff3ee8d98d10d84a6993a100bb419e320a31bb9497cea00cbf9537252dcceadd764b6a32fbb09adeae109c4a99720390175352b1256e9d5ff2e7cfa8d7479d8e19176304b082c2f080410f5469bfccdc67e6bed8473ca7df63c0cfcff8e7a1361f5583360ee9352b0630000000049454e44ae426082";
 
 #[test]
 fn list_handlers_json_and_text() {
@@ -121,6 +125,7 @@ fn list_handlers_json_and_text() {
             "exeToBat",
             "htmlEmbed",
             "minecraftLang",
+            "pngWebp",
             "textEncoding",
             "textToSource",
             "toon",
@@ -131,7 +136,7 @@ fn list_handlers_json_and_text() {
         .iter()
         .map(|h| h["supportedFormats"].as_array().unwrap().len())
         .collect();
-    assert_eq!(counts, vec![2, 3, 2, 9, 2, 11, 10, 2, 19]);
+    assert_eq!(counts, vec![2, 3, 2, 9, 2, 2, 11, 10, 2, 19]);
     let curani_formats: Vec<&str> = handlers[1]["supportedFormats"]
         .as_array()
         .unwrap()
@@ -1198,4 +1203,121 @@ fn convert_errors_usage_and_help() {
         bad_ani.stderr
     );
     assert!(!tmp.exists("out_bad/bad.ico"));
+}
+
+#[test]
+fn png_to_webp_honours_quality() {
+    let tmp = TempDir::new("png-webp");
+    tmp.write("alpha.png", &hex_to_bytes(PNG_RGBA_HEX));
+    tmp.write("opaque.png", &hex_to_bytes(PNG_RGB_HEX));
+
+    let available = run_json(None, &["list", "formats", "--available", "--json"]);
+    let webp = available
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["handler"] == "pngWebp" && f["format"] == "webp")
+        .expect("pngWebp webp choice");
+    assert_eq!(webp["from"], false);
+    assert_eq!(webp["to"], true);
+    assert_eq!(webp["options"]["quality"], true);
+
+    // Default quality (80): RGBA input keeps its alpha channel.
+    let alpha_json = run_json(
+        Some(tmp.path()),
+        &[
+            "convert",
+            "alpha.png",
+            "--to",
+            "webp",
+            "-o",
+            "out",
+            "--json",
+        ],
+    );
+    assert_eq!(alpha_json["ok"], true);
+    let path_format: Vec<&str> = alpha_json["path"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|step| step["format"].as_str().unwrap())
+        .collect();
+    assert_eq!(path_format, vec!["png", "webp"]);
+    assert_eq!(alpha_json["to"]["handler"], "pngWebp");
+    assert_eq!(alpha_json["files"][0]["name"], "alpha.webp");
+    assert_eq!(alpha_json["warnings"], serde_json::json!([]));
+    let alpha_webp = tmp.read("out/alpha.webp");
+    assert_eq!(&alpha_webp[0..4], b"RIFF");
+    assert_eq!(&alpha_webp[8..12], b"WEBP");
+    assert_eq!(
+        &alpha_webp[12..16],
+        b"VP8X",
+        "alpha WebP uses an extended header"
+    );
+
+    // Opaque RGB input uses a simple lossy bitstream (no VP8X/ALPH chunk).
+    let opaque_json = run_json(
+        Some(tmp.path()),
+        &[
+            "convert",
+            "opaque.png",
+            "--to",
+            "webp",
+            "-o",
+            "out",
+            "--json",
+        ],
+    );
+    assert_eq!(opaque_json["ok"], true);
+    let opaque_webp = tmp.read("out/opaque.webp");
+    assert_eq!(&opaque_webp[0..4], b"RIFF");
+    assert_eq!(&opaque_webp[8..12], b"WEBP");
+    assert_eq!(&opaque_webp[12..16], b"VP8 ");
+
+    // The quality setting changes the encoder output.
+    let low_json = run_json(
+        Some(tmp.path()),
+        &[
+            "convert",
+            "opaque.png",
+            "--to",
+            "webp",
+            "--set",
+            "quality=10",
+            "-o",
+            "out_low",
+            "--json",
+        ],
+    );
+    assert_eq!(low_json["ok"], true);
+    assert_eq!(low_json["warnings"], serde_json::json!([]));
+    let low_webp = tmp.read("out_low/opaque.webp");
+    let high_json = run_json(
+        Some(tmp.path()),
+        &[
+            "convert",
+            "opaque.png",
+            "--to",
+            "webp",
+            "--set",
+            "quality=95",
+            "-o",
+            "out_high",
+            "--json",
+        ],
+    );
+    assert_eq!(high_json["ok"], true);
+    let high_webp = tmp.read("out_high/opaque.webp");
+    assert_ne!(low_webp, high_webp);
+    assert!(low_webp.len() < high_webp.len());
+
+    // Invalid PNG fails cleanly and writes nothing.
+    tmp.write("broken.png", b"not a png");
+    let broken = run_in(
+        Some(tmp.path()),
+        &["convert", "broken.png", "--to", "webp", "-o", "out_bad"],
+    );
+    assert_eq!(broken.status, 1);
+    assert!(broken.stderr.contains("Invalid PNG"), "{}", broken.stderr);
+    assert!(!tmp.exists("out_bad/broken.webp"));
 }
