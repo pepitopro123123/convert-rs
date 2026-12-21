@@ -6,7 +6,7 @@
 
 **Truly universal, on-device file converter — a native desktop app and CLI written in pure Rust.**
 
-[![Latest release](https://img.shields.io/github/v/release/pepitopro123123/convert?style=flat-square&label=release&color=2383e2)](https://github.com/pepitopro123123/convert/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/pepitopro123123/convert-rs?style=flat-square&label=release&color=2383e2)](https://github.com/pepitopro123123/convert-rs/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--2.0--or--later-2ea043?style=flat-square)](LICENSE)
 [![Rust edition](https://img.shields.io/badge/rust-edition%202024-dea584?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4?style=flat-square&logo=windows&logoColor=white)](#download)
@@ -14,7 +14,7 @@
 
 <br />
 
-<a href="https://github.com/pepitopro123123/convert/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-latest_release-2383e2?style=for-the-badge&logo=github&logoColor=white" height="36"></a>
+<a href="https://github.com/pepitopro123123/convert-rs/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-latest_release-2383e2?style=for-the-badge&logo=github&logoColor=white" height="36"></a>
 <a href="#command-line-convert-rs"><img alt="CLI reference" src="https://img.shields.io/badge/CLI_reference-convert--rs-1f2328?style=for-the-badge" height="36"></a>
 
 <br /><br />
@@ -29,7 +29,7 @@
 
 This repository is **ConvertRS**, a native Rust port of [p2r3/convert](https://github.com/p2r3/convert). One conversion engine powers two front ends: **convert-gui**, a desktop application that mirrors the original "Convert to it!" screens and workflow, and **convert-rs**, a scriptable command-line converter.
 
-This fork is a Rust-only repository. The original web app source is not included here — it remains upstream at [p2r3/convert](https://github.com/p2r3/convert) and runs at [convert.to.it](https://convert.to.it/).
+This standalone repository is Rust-only. The original web app source is not included here — it remains upstream at [p2r3/convert](https://github.com/p2r3/convert) and runs at [convert.to.it](https://convert.to.it/).
 
 **No Electron, no Node.js, no browser.** The interface is painted natively with [egui/eframe](https://github.com/emilk/egui), and format detection, route search, settings handling and every handler are implemented in pure Rust.
 
@@ -43,14 +43,14 @@ This fork is a Rust-only repository. The original web app source is not included
 
 ## Download
 
-Grab the latest Windows x64 build from the [Releases](https://github.com/pepitopro123123/convert/releases/latest) page:
+Grab the latest Windows x64 build from the [Releases](https://github.com/pepitopro123123/convert-rs/releases/latest) page:
 
 | | Windows x64 |
 | :-- | :-- |
-| **Portable bundle** | [`convert-windows-x64.zip`](https://github.com/pepitopro123123/convert/releases/latest/download/convert-windows-x64.zip) — GUI, CLI, icon, README and LICENSE in one archive |
-| **Desktop GUI** | [`convert-gui.exe`](https://github.com/pepitopro123123/convert/releases/latest/download/convert-gui.exe) — single executable, no installer needed |
-| **Command line** | [`convert-rs.exe`](https://github.com/pepitopro123123/convert/releases/latest/download/convert-rs.exe) — terminal converter built on the same engine |
-| **App icon** | [`convert-gui.ico`](https://github.com/pepitopro123123/convert/releases/latest/download/convert-gui.ico) — optional icon for a desktop shortcut |
+| **Portable bundle** | [`convert-windows-x64.zip`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-windows-x64.zip) — GUI, CLI, icon, README and LICENSE in one archive |
+| **Desktop GUI** | [`convert-gui.exe`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.exe) — single executable, no installer needed |
+| **Command line** | [`convert-rs.exe`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-rs.exe) — terminal converter built on the same engine |
+| **App icon** | [`convert-gui.ico`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.ico) — optional icon for a desktop shortcut |
 
 > **Notes**
 > - Each release uses a SemVer tag (`vX.Y.Z`) and attaches a versioned portable bundle (`convert-vX.Y.Z-windows-x64.zip`), a Rust-only source archive (`convert-vX.Y.Z-sources.zip`) and `SHA256SUMS.txt` with the SHA-256 of every asset.
@@ -193,8 +193,8 @@ convert/
 Requires a recent stable [Rust toolchain](https://rustup.rs/) with Rust 2024 edition support and a Windows x64 environment.
 
 ```powershell
-git clone https://github.com/pepitopro123123/convert.git
-cd convert
+git clone https://github.com/pepitopro123123/convert-rs.git
+cd convert-rs
 cargo build --release --workspace
 cargo test --workspace --no-fail-fast
 ```
@@ -268,12 +268,22 @@ Fixtures under `convert-core/tests/fixtures/` were generated from the original T
 
 ## Contributing
 
-Issues and pull requests are welcome in this fork:
+Issues and pull requests are welcome in this repository:
 
-- **Bugs and questions:** open an [issue](https://github.com/pepitopro123123/convert/issues) with what you ran, what you expected and what happened, including the input format, target format and any error text.
-- **Pull requests:** fork the repository, branch from `master`, and open a PR against `pepitopro123123/convert:master` with a short description of the change and how you tested it. For larger changes, please open an issue first.
+- **Bugs and questions:** open an [issue](https://github.com/pepitopro123123/convert-rs/issues) with what you ran, what you expected and what happened, including the input format, target format and any error text.
+- **Pull requests:** fork the repository, branch from `master`, and open a PR against `pepitopro123123/convert-rs:master` with a short description of the change and how you tested it. For larger changes, please open an issue first.
 
-This fork is focused on the native Rust port. If you want to contribute a handler to the original web app, please do that upstream at [p2r3/convert](https://github.com/p2r3/convert).
+This repository is focused on the native Rust port. If you want to contribute a handler to the original web app, please do that upstream at [p2r3/convert](https://github.com/p2r3/convert).
+
+## Star History
+
+<a href="https://www.star-history.com/#pepitopro123123/convert-rs&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=pepitopro123123/convert-rs&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=pepitopro123123/convert-rs&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=pepitopro123123/convert-rs&type=Date" />
+  </picture>
+</a>
 
 ## Credits & license
 
