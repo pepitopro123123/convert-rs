@@ -14,8 +14,10 @@
 
 <br />
 
-<a href="https://github.com/pepitopro123123/convert-rs/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-latest_release-2383e2?style=for-the-badge&logo=github&logoColor=white" height="36"></a>
+<a href="https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.exe"><img alt="Download ConvertRS for Windows (GUI)" src="https://img.shields.io/badge/Download_for_Windows-GUI-2383e2?style=for-the-badge&logo=windows&logoColor=white" height="36"></a>
 <a href="#command-line-convert-rs"><img alt="CLI reference" src="https://img.shields.io/badge/CLI_reference-convert--rs-1f2328?style=for-the-badge" height="36"></a>
+
+<sub>Recommended for most people: the desktop app, no installer. <a href="#download">Portable bundle and CLI downloads</a>.</sub>
 
 <br /><br />
 
@@ -43,21 +45,32 @@ This standalone repository is Rust-only. The original web app source is not incl
 
 ## Download
 
-Grab the latest Windows x64 build from the [Releases](https://github.com/pepitopro123123/convert-rs/releases/latest) page:
+**Most people should download [`convert-gui.exe`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.exe).** It is the ConvertRS desktop app for Windows 10/11 x64: one executable, no installer and no admin prompt.
 
-| | Windows x64 |
-| :-- | :-- |
-| **Portable bundle** | [`convert-windows-x64.zip`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-windows-x64.zip) — GUI, CLI, icon, README and LICENSE in one archive |
-| **Desktop GUI** | [`convert-gui.exe`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.exe) — single executable, no installer needed |
-| **Command line** | [`convert-rs.exe`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-rs.exe) — terminal converter built on the same engine |
-| **App icon** | [`convert-gui.ico`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.ico) — optional icon for a desktop shortcut |
+1. Download **`convert-gui.exe`**.
+2. Double-click it. If Windows SmartScreen warns about an unknown publisher, choose **More info → Run anyway** (the executables are currently unsigned; verify the hash against `SHA256SUMS.txt` if you want).
+3. Drop a file into the window, choose the output format and press **Convert**.
 
-> **Notes**
-> - Each release uses a SemVer tag (`vX.Y.Z`) and attaches a versioned portable bundle (`convert-vX.Y.Z-windows-x64.zip`), a Rust-only source archive (`convert-vX.Y.Z-sources.zip`) and `SHA256SUMS.txt` with the SHA-256 of every asset.
-> - `convert-windows-x64.zip` is a stable alias that always points to the latest portable bundle.
-> - The executables are currently unsigned, so Windows SmartScreen may warn about an unknown publisher.
-> - Keep the CLI binary named `convert-rs.exe`. Windows already ships `C:\Windows\System32\convert.exe`, which shadows a binary named `convert` on `PATH`.
-> - Verify downloads with `Get-FileHash .\convert-gui.exe -Algorithm SHA256` against the release's `SHA256SUMS.txt`.
+**Not sure which file to pick?** Choose `convert-gui.exe`. The other `.exe` in the release, `convert-rs.exe`, is the **command-line version** and does not open the desktop window.
+
+| Download | File | What it is for |
+| :-- | :-- | :-- |
+| **Desktop app** *(recommended)* | [`convert-gui.exe`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.exe) | The normal ConvertRS window. Single executable, no installation. |
+| **Portable bundle** | [`convert-windows-x64.zip`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-windows-x64.zip) | GUI + CLI + icon + README + LICENSE in one folder, for offline use. |
+| **Command line (CLI)** | [`convert-rs.exe`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-rs.exe) | Terminal and script usage only; double-clicking it does not open the GUI. |
+| **App icon** *(optional)* | [`convert-gui.ico`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.ico) | An icon for a desktop shortcut. |
+
+[Browse all release files and checksums →](https://github.com/pepitopro123123/convert-rs/releases/latest)
+
+<details>
+<summary><strong>Versioned bundles, source archive and checksums</strong></summary>
+
+- Each release uses a SemVer tag (`vX.Y.Z`) and also attaches a versioned portable bundle (`convert-vX.Y.Z-windows-x64.zip`), a Rust-only source archive (`convert-vX.Y.Z-sources.zip`) and `SHA256SUMS.txt` with the SHA-256 of every asset.
+- `convert-windows-x64.zip` is a stable alias that always points to the latest portable bundle.
+- Verify downloads with `Get-FileHash .\convert-gui.exe -Algorithm SHA256` against `SHA256SUMS.txt`.
+- Keep the CLI binary named `convert-rs.exe`. Windows already ships `C:\Windows\System32\convert.exe`, which shadows a binary named `convert` on `PATH`.
+
+</details>
 
 ## Desktop GUI
 
