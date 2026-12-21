@@ -3,24 +3,45 @@
 
 use serde_json::Value;
 
+const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
+
+/// Appends `JSON.stringify(text)` to `out`.
+pub(crate) fn push_json_quote(out: &mut String, text: &str) {
+    out.push('"');
+    let mut chunk_start = 0usize;
+    for (index, ch) in text.char_indices() {
+        let escape = match ch {
+            '"' => Some("\\\""),
+            '\\' => Some("\\\\"),
+            '\u{08}' => Some("\\b"),
+            '\u{0c}' => Some("\\f"),
+            '\n' => Some("\\n"),
+            '\r' => Some("\\r"),
+            '\t' => Some("\\t"),
+            c if (c as u32) < 0x20 => {
+                out.push_str(&text[chunk_start..index]);
+                out.push_str("\\u00");
+                out.push(HEX_LOWER[((c as u32) >> 4) as usize & 0xF] as char);
+                out.push(HEX_LOWER[(c as u32 & 0xF) as usize] as char);
+                chunk_start = index + ch.len_utf8();
+                continue;
+            }
+            _ => None,
+        };
+        if let Some(escape) = escape {
+            out.push_str(&text[chunk_start..index]);
+            out.push_str(escape);
+            chunk_start = index + ch.len_utf8();
+        }
+    }
+    out.push_str(&text[chunk_start..]);
+    out.push('"');
+}
+
 /// JSON string literal as produced by `JSON.stringify(text)`.
 pub(crate) fn json_quote(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
-    out.push('"');
-    for ch in text.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{08}' => out.push_str("\\b"),
-            '\u{0c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
+    push_json_quote(&mut out, text);
     out
 }
 
@@ -60,29 +81,109 @@ pub(crate) fn js_ordered_entries<'a, V>(
         .collect()
 }
 
-/// ECMAScript `Number::toString(10)` for an `f64` (used by `JSON.stringify` for numbers).
-pub(crate) fn js_number_to_string(value: f64) -> String {
+struct StackBuffer {
+    bytes: [u8; 48],
+    len: usize,
+}
+
+impl std::fmt::Write for StackBuffer {
+    fn write_str(&mut self, text: &str) -> std::fmt::Result {
+        let end = self.len + text.len();
+        if end > self.bytes.len() {
+            return Err(std::fmt::Error);
+        }
+        self.bytes[self.len..end].copy_from_slice(text.as_bytes());
+        self.len = end;
+        Ok(())
+    }
+}
+
+fn push_i64(out: &mut String, value: i64) {
+    let mut buffer = [0u8; 20];
+    let mut index = buffer.len();
+    let mut magnitude = value.unsigned_abs();
+    loop {
+        index -= 1;
+        buffer[index] = b'0' + (magnitude % 10) as u8;
+        magnitude /= 10;
+        if magnitude == 0 {
+            break;
+        }
+    }
+    if value < 0 {
+        out.push('-');
+    }
+    out.push_str(std::str::from_utf8(&buffer[index..]).expect("ascii digits"));
+}
+
+/// Appends ECMAScript `Number::toString(10)` for an `f64` to `out`.
+pub(crate) fn push_js_number(out: &mut String, value: f64) {
     if value == 0.0 {
-        return "0".to_string();
+        out.push('0');
+        return;
     }
     if value.is_nan() {
-        return "NaN".to_string();
+        out.push_str("NaN");
+        return;
     }
     if value.is_infinite() {
-        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
+        out.push_str(if value > 0.0 { "Infinity" } else { "-Infinity" });
+        return;
     }
     let negative = value < 0.0;
     let abs = value.abs();
+    if negative {
+        out.push('-');
+    }
+    // Exact safe integers print directly without going through scientific notation.
+    if abs.fract() == 0.0 && abs < 9_007_199_254_740_992.0 {
+        push_i64(out, abs as i64);
+        return;
+    }
     // Rust's LowerExp yields the shortest round-tripping decimal digits: "d.dddde±x" / "de±x".
-    let scientific = format!("{abs:e}");
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
-    let digits = digits.trim_end_matches('0');
-    let digits = if digits.is_empty() { "0" } else { digits };
-    let k = digits.len() as i32;
+    let mut scientific = StackBuffer {
+        bytes: [0u8; 48],
+        len: 0,
+    };
+    std::fmt::Write::write_fmt(&mut scientific, format_args!("{abs:e}"))
+        .expect("48 bytes fit any f64 LowerExp form");
+    let scientific = &scientific.bytes[..scientific.len];
+    let e_pos = scientific
+        .iter()
+        .position(|&byte| byte == b'e')
+        .expect("LowerExp contains exponent marker");
+    let exponent_bytes = &scientific[e_pos + 1..];
+    let mut exponent: i32 = 0;
+    let mut negative_exponent = false;
+    for (offset, &byte) in exponent_bytes.iter().enumerate() {
+        match byte {
+            b'-' if offset == 0 => negative_exponent = true,
+            b'+' if offset == 0 => {}
+            b'0'..=b'9' => exponent = exponent * 10 + (byte - b'0') as i32,
+            _ => {}
+        }
+    }
+    if negative_exponent {
+        exponent = -exponent;
+    }
+    let mut digits_buffer = [0u8; 32];
+    let mut digits_len = 0usize;
+    for &byte in &scientific[..e_pos] {
+        if byte != b'.' {
+            digits_buffer[digits_len] = byte;
+            digits_len += 1;
+        }
+    }
+    while digits_len > 0 && digits_buffer[digits_len - 1] == b'0' {
+        digits_len -= 1;
+    }
+    if digits_len == 0 {
+        digits_buffer[0] = b'0';
+        digits_len = 1;
+    }
+    let digits = std::str::from_utf8(&digits_buffer[..digits_len]).expect("ascii digits");
+    let k = digits_len as i32;
     let n = exponent + 1;
-    let mut out = String::new();
     if k <= n && n <= 21 {
         out.push_str(digits);
         for _ in 0..(n - k) {
@@ -102,16 +203,22 @@ pub(crate) fn js_number_to_string(value: f64) -> String {
         out.push_str(digits);
         out.push('e');
         out.push(if n - 1 >= 0 { '+' } else { '-' });
-        out.push_str(&(n - 1).abs().to_string());
+        push_i64(out, (n - 1).abs() as i64);
     } else {
         out.push_str(&digits[..1]);
         out.push('.');
         out.push_str(&digits[1..]);
         out.push('e');
         out.push(if n - 1 >= 0 { '+' } else { '-' });
-        out.push_str(&(n - 1).abs().to_string());
+        push_i64(out, (n - 1).abs() as i64);
     }
-    if negative { format!("-{out}") } else { out }
+}
+
+/// ECMAScript `Number::toString(10)` for an `f64` (used by `JSON.stringify` for numbers).
+pub(crate) fn js_number_to_string(value: f64) -> String {
+    let mut out = String::with_capacity(24);
+    push_js_number(&mut out, value);
+    out
 }
 
 /// `JSON.stringify(value)` compact form for a JSON value parsed by `JSON.parse`.

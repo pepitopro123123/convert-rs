@@ -8,19 +8,12 @@ mod encode;
 mod json;
 mod value;
 
-use crate::common::{change_ext, decode, encode};
+use crate::common::{change_ext, decode_cow};
 use crate::errors::ConvertError;
 use crate::format_handler::{FileData, FileFormat, FormatHandler, HandlerDefinition};
 use crate::formats;
 
-use value::{JsonValue, normalize_value, stringify_value};
-
-/// `encodeToon(jsonData)`: normalizes the parsed JSON value then encodes it
-/// with the default options.
-fn encode_toon(json_data: &JsonValue) -> Result<String, ConvertError> {
-    let normalized = normalize_value(json_data)?;
-    Ok(encode::encode_toon(&normalized))
-}
+use value::stringify_value;
 
 /// `JSON.stringify(decodeToon(text))`.
 fn decode_toon(text: &str) -> Result<String, ConvertError> {
@@ -91,13 +84,13 @@ impl FormatHandler for ToonHandler {
                 )));
             }
             for file in input_files {
-                let text = decode(&file.bytes);
-                let json_data = json::parse_json(&text)?;
-                let toon_data = encode_toon(&json_data)?;
+                let text = decode_cow(&file.bytes);
+                let normalized = json::parse_json_normalized(text.as_ref())?;
+                let toon_data = encode::encode_toon(&normalized, text.len());
                 output_files.push(FileData {
                     name: change_ext(&file.name, "toon", ""),
                     path: None,
-                    bytes: encode(&toon_data),
+                    bytes: toon_data.into_bytes(),
                 });
             }
             Ok(output_files)
@@ -109,12 +102,12 @@ impl FormatHandler for ToonHandler {
                 )));
             }
             for file in input_files {
-                let toon_data = decode(&file.bytes);
+                let toon_data = decode_cow(&file.bytes);
                 let json_data = decode_toon(&toon_data)?;
                 output_files.push(FileData {
                     name: change_ext(&file.name, "json", ""),
                     path: None,
-                    bytes: encode(&json_data),
+                    bytes: json_data.into_bytes(),
                 });
             }
             Ok(output_files)

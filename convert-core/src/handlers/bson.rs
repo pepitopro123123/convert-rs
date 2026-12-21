@@ -6,7 +6,8 @@
 //! `JSON.parse` is reproduced with a small dedicated parser so numbers become IEEE-754
 //! doubles like in JavaScript and lone surrogate escapes become U+FFFD on UTF-8 encoding.
 
-use crate::common::{change_ext, decode, encode};
+use super::bson_fast::{try_bson_to_json, try_json_to_bson};
+use crate::common::{change_ext, decode, decode_cow};
 use crate::errors::ConvertError;
 use crate::format_handler::{FileData, FileFormat, FormatHandler, HandlerDefinition};
 use crate::formats;
@@ -1378,14 +1379,19 @@ impl FormatHandler for BsonHandler {
                 )));
             }
             for file in input_files {
-                let text = decode(&file.bytes);
-                let mut json_data = parse_json(&text)?;
-                if matches!(json_data, JsVal::Array(_)) {
-                    let mut wrapper: IndexMap<String, JsVal> = IndexMap::new();
-                    wrapper.insert(ARRAY_ROOT_KEY.to_string(), json_data);
-                    json_data = JsVal::Object(wrapper);
-                }
-                let bytes = serialize_bson(&json_data)?;
+                let bytes = if let Some(bytes) = try_json_to_bson(decode_cow(&file.bytes).as_ref())
+                {
+                    bytes
+                } else {
+                    let text = decode(&file.bytes);
+                    let mut json_data = parse_json(&text)?;
+                    if matches!(json_data, JsVal::Array(_)) {
+                        let mut wrapper: IndexMap<String, JsVal> = IndexMap::new();
+                        wrapper.insert(ARRAY_ROOT_KEY.to_string(), json_data);
+                        json_data = JsVal::Object(wrapper);
+                    }
+                    serialize_bson(&json_data)?
+                };
                 output_files.push(FileData {
                     name: change_ext(&file.name, "bson", ""),
                     path: None,
@@ -1401,12 +1407,16 @@ impl FormatHandler for BsonHandler {
                 )));
             }
             for file in input_files {
-                let bson_data = deserialize_bson(&file.bytes)?;
-                let text = json_from_bson(&bson_data);
+                let text = if let Some(text) = try_bson_to_json(&file.bytes) {
+                    text
+                } else {
+                    let bson_data = deserialize_bson(&file.bytes)?;
+                    json_from_bson(&bson_data)
+                };
                 output_files.push(FileData {
                     name: change_ext(&file.name, "json", ""),
                     path: None,
-                    bytes: encode(&text),
+                    bytes: text.into_bytes(),
                 });
             }
             Ok(output_files)

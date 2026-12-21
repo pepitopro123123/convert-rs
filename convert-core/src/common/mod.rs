@@ -1,6 +1,7 @@
 //! Port of `src/common/index.ts`: extension, text and small value helpers.
 
 use serde_json::Value;
+use std::borrow::Cow;
 
 pub mod path;
 
@@ -39,13 +40,18 @@ pub fn change_ext(name: &str, new_ext: &str, suffix: &str) -> String {
     format!("{}{}.{}", strip_ext(name), suffix, new_ext)
 }
 
+/// `decode(bytes)` without forcing an owned copy of valid UTF-8 input.
+pub(crate) fn decode_cow(bytes: &[u8]) -> Cow<'_, str> {
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    String::from_utf8_lossy(bytes)
+}
+
 /// `decode(bytes)`: `new TextDecoder().decode(bytes)`.
 ///
 /// UTF-8 with replacement on invalid sequences; a single leading UTF-8 BOM is stripped,
 /// as `TextDecoder` does with its default `ignoreBOM: false`.
 pub fn decode(bytes: &[u8]) -> String {
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-    String::from_utf8_lossy(bytes).into_owned()
+    decode_cow(bytes).into_owned()
 }
 
 /// `encode(text)`: `new TextEncoder().encode(text)` (UTF-8, no BOM).

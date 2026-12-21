@@ -1,41 +1,17 @@
 //! Port of `src/handlers/exeToBat.ts`: wraps an EXE's bytes in a certutil batch script.
 
-use crate::common::{encode, strip_ext};
+use crate::base64::append_base64;
+use crate::common::strip_ext;
 use crate::errors::ConvertError;
 use crate::format_handler::{FileData, FileFormat, FormatHandler, HandlerDefinition};
 use crate::formats;
 
 const EXE_MIME: &str = "application/vnd.microsoft.portable-executable";
 
-/// `Buffer.from(bytes).toString("base64")`.
-fn base64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let b0 = chunk[0] as u32;
-        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
-        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
-        let triple = (b0 << 16) | (b1 << 8) | b2;
-        out.push(ALPHABET[((triple >> 18) & 63) as usize] as char);
-        out.push(ALPHABET[((triple >> 12) & 63) as usize] as char);
-        if chunk.len() > 1 {
-            out.push(ALPHABET[((triple >> 6) & 63) as usize] as char);
-        } else {
-            out.push('=');
-        }
-        if chunk.len() > 2 {
-            out.push(ALPHABET[(triple & 63) as usize] as char);
-        } else {
-            out.push('=');
-        }
-    }
-    out
-}
-
-/// `generateBatchWrapper(exeName, payload)`.
-fn generate_batch_wrapper(exe_name: &str, payload: &str) -> String {
+/// `generateBatchWrapper(exeName, payload)` written directly into `out`.
+fn append_batch_wrapper(out: &mut Vec<u8>, exe_name: &str, payload: &[u8]) {
     let out_exe_name = exe_name.replace('%', "%%");
-    format!(
+    let prefix = format!(
         r#"@echo off
 setlocal
 
@@ -92,9 +68,11 @@ if exist "%outExe%" (
 exit /b 0
 
 -----BEGIN PAYLOAD-----
-{payload}
------END PAYLOAD-----"#
-    )
+"#
+    );
+    out.extend_from_slice(prefix.as_bytes());
+    append_base64(payload, out);
+    out.extend_from_slice(b"\n-----END PAYLOAD-----");
 }
 
 /// Port of `exeToBatHandler`.
@@ -153,9 +131,9 @@ impl FormatHandler for ExeToBatHandler {
         for file in input_files {
             let exe_name = strip_ext(&file.name);
             let bat_name = format!("{exe_name}.bat");
-            let payload = base64(&file.bytes);
-            let bat_content = generate_batch_wrapper(exe_name, &payload);
-            let bat_bytes = encode(&bat_content);
+            let mut bat_bytes =
+                Vec::with_capacity(file.bytes.len().div_ceil(3) * 4 + 2_048 + exe_name.len() * 2);
+            append_batch_wrapper(&mut bat_bytes, exe_name, &file.bytes);
             results.push(FileData {
                 name: bat_name,
                 path: None,

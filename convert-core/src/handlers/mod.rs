@@ -1,6 +1,7 @@
 //! Ports of the pure handlers under `src/handlers/`.
 
 pub mod bson;
+mod bson_fast;
 pub mod curani;
 pub mod exe_to_bat;
 pub mod html_embed;

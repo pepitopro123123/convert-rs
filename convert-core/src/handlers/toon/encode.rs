@@ -2,23 +2,57 @@
 //! its default options (comma delimiter, indent size 2, no replacer/raw strings).
 
 use super::value::{FieldNode, Val};
-use crate::js_json::{js_number_to_string, js_ordered_entries};
+use crate::js_json::push_js_number;
 use indexmap::IndexMap;
 
-const INDENT_SIZE: usize = 2;
-
-pub(super) fn encode_toon(value: &Val) -> String {
-    let mut lines: Vec<String> = Vec::new();
-    encode_json_value(value, 0, &mut lines);
-    lines.join("\n")
+struct Writer {
+    out: String,
+    first_line: bool,
 }
 
-fn indented_line(depth: usize, content: &str) -> String {
-    format!("{}{}", " ".repeat(INDENT_SIZE * depth), content)
+impl Writer {
+    fn new(capacity: usize) -> Self {
+        Self {
+            out: String::with_capacity(capacity),
+            first_line: true,
+        }
+    }
+
+    fn new_line(&mut self, depth: usize) {
+        if self.first_line {
+            self.first_line = false;
+        } else {
+            self.out.push('\n');
+        }
+        const SPACES: &str = "                                                                ";
+        let mut remaining = depth * 2;
+        while remaining > 0 {
+            let count = remaining.min(SPACES.len());
+            self.out.push_str(&SPACES[..count]);
+            remaining -= count;
+        }
+    }
 }
 
-fn indented_list_item(depth: usize, content: &str) -> String {
-    indented_line(depth, &format!("- {}", content))
+pub(super) fn encode_toon(value: &Val, capacity_hint: usize) -> String {
+    let mut writer = Writer::new(capacity_hint);
+    write_json_value(value, 0, &mut writer);
+    writer.out
+}
+
+fn push_usize(out: &mut String, value: usize) {
+    let mut buffer = [0u8; 20];
+    let mut index = buffer.len();
+    let mut magnitude = value;
+    loop {
+        index -= 1;
+        buffer[index] = b'0' + (magnitude % 10) as u8;
+        magnitude /= 10;
+        if magnitude == 0 {
+            break;
+        }
+    }
+    out.push_str(std::str::from_utf8(&buffer[index..]).expect("ascii digits"));
 }
 
 fn is_boolean_or_null_literal(token: &str) -> bool {
@@ -78,130 +112,146 @@ fn is_valid_unquoted_key(key: &str) -> bool {
 }
 
 fn is_safe_unquoted(value: &str) -> bool {
-    if value.is_empty() {
+    let bytes = value.as_bytes();
+    let Some(&first) = bytes.first() else {
+        return false;
+    };
+    let last = bytes[bytes.len() - 1];
+    if matches!(first, b' ' | b'\t' | b'-' | b'#') || matches!(last, b' ' | b'\t') {
         return false;
     }
-    let first = value.chars().next().expect("non-empty");
-    let last = value.chars().last().expect("non-empty");
-    if first == ' ' || first == '\t' || last == ' ' || last == '\t' {
+    if is_boolean_or_null_literal(value) {
         return false;
     }
-    if is_boolean_or_null_literal(value) || is_numeric_like(value) {
+    if matches!(first, b'+' | b'-' | b'0'..=b'9') && is_numeric_like(value) {
         return false;
     }
-    if value.contains(':') {
-        return false;
-    }
-    if value.contains('"') || value.contains('\\') {
-        return false;
-    }
-    if value.chars().any(|c| matches!(c, '[' | ']' | '{' | '}')) {
-        return false;
-    }
-    if value.chars().any(|c| (c as u32) <= 0x1F) {
-        return false;
-    }
-    if value.contains(',') {
-        return false;
-    }
-    if value.starts_with('-') {
-        return false;
-    }
-    if value.starts_with('#') {
-        return false;
+    for &byte in bytes {
+        if matches!(
+            byte,
+            b':' | b'"' | b'\\' | b'[' | b']' | b'{' | b'}' | b',' | 0x00..=0x1F
+        ) {
+            return false;
+        }
     }
     true
 }
 
-fn escape_string(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for ch in value.chars() {
-        match ch {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) <= 0x1F => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
+fn write_escaped(out: &mut String, value: &str) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let bytes = value.as_bytes();
+    let mut chunk_start = 0usize;
+    for (index, &byte) in bytes.iter().enumerate() {
+        match byte {
+            b'\\' => {
+                out.push_str(&value[chunk_start..index]);
+                out.push_str("\\\\");
+            }
+            b'"' => {
+                out.push_str(&value[chunk_start..index]);
+                out.push_str("\\\"");
+            }
+            b'\n' => {
+                out.push_str(&value[chunk_start..index]);
+                out.push_str("\\n");
+            }
+            b'\r' => {
+                out.push_str(&value[chunk_start..index]);
+                out.push_str("\\r");
+            }
+            b'\t' => {
+                out.push_str(&value[chunk_start..index]);
+                out.push_str("\\t");
+            }
+            0x00..=0x1F => {
+                out.push_str(&value[chunk_start..index]);
+                out.push_str("\\u00");
+                out.push(HEX[(byte >> 4) as usize] as char);
+                out.push(HEX[(byte & 0xF) as usize] as char);
+            }
+            _ => continue,
+        }
+        chunk_start = index + 1;
+    }
+    out.push_str(&value[chunk_start..]);
+}
+
+fn write_string_literal(out: &mut String, value: &str) {
+    if is_safe_unquoted(value) {
+        out.push_str(value);
+    } else {
+        out.push('"');
+        write_escaped(out, value);
+        out.push('"');
+    }
+}
+
+fn write_key(out: &mut String, key: &str) {
+    if is_valid_unquoted_key(key) {
+        out.push_str(key);
+    } else {
+        out.push('"');
+        write_escaped(out, key);
+        out.push('"');
+    }
+}
+
+fn write_primitive(out: &mut String, value: &Val) {
+    match value {
+        Val::Null => out.push_str("null"),
+        Val::Bool(true) => out.push_str("true"),
+        Val::Bool(false) => out.push_str("false"),
+        Val::Number(number) => push_js_number(out, *number),
+        Val::String(text) => write_string_literal(out, text),
+        _ => {}
+    }
+}
+
+fn write_join_primitives(out: &mut String, values: &[Val]) {
+    for (index, value) in values.iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        write_primitive(out, value);
+    }
+}
+
+fn write_field_segment(out: &mut String, fields: &[FieldNode]) {
+    for (index, field) in fields.iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        write_key(out, &field.name);
+        if let Some(children) = &field.children {
+            out.push('{');
+            write_field_segment(out, children);
+            out.push('}');
         }
     }
-    out
 }
 
-fn encode_string_literal(value: &str) -> String {
-    if is_safe_unquoted(value) {
-        value.to_string()
-    } else {
-        format!("\"{}\"", escape_string(value))
-    }
-}
-
-fn encode_key(key: &str) -> String {
-    if is_valid_unquoted_key(key) {
-        key.to_string()
-    } else {
-        format!("\"{}\"", escape_string(key))
-    }
-}
-
-fn encode_primitive(value: &Val) -> String {
-    match value {
-        Val::Null => "null".to_string(),
-        Val::Bool(true) => "true".to_string(),
-        Val::Bool(false) => "false".to_string(),
-        Val::Number(number) => js_number_to_string(*number),
-        Val::String(text) => encode_string_literal(text),
-        _ => String::new(),
-    }
-}
-
-fn encode_and_join_primitives(values: &[Val]) -> String {
-    values
-        .iter()
-        .map(encode_primitive)
-        .collect::<Vec<String>>()
-        .join(",")
-}
-
-fn format_field_segment(fields: &[FieldNode]) -> String {
-    fields
-        .iter()
-        .map(|field| {
-            let mut out = encode_key(&field.name);
-            if let Some(children) = &field.children {
-                out.push('{');
-                out.push_str(&format_field_segment(children));
-                out.push('}');
-            }
-            out
-        })
-        .collect::<Vec<String>>()
-        .join(",")
-}
-
-fn format_header(
+fn write_header(
+    out: &mut String,
     length: usize,
     key: Option<&str>,
     fields: Option<&[FieldNode]>,
     keyed: bool,
-) -> String {
-    let mut header = String::new();
+) {
     if let Some(key) = key {
-        header.push_str(&encode_key(key));
+        write_key(out, key);
     }
-    header.push_str(&format!("[{}", length));
+    out.push('[');
+    push_usize(out, length);
     if keyed {
-        header.push(':');
+        out.push(':');
     }
-    header.push(']');
+    out.push(']');
     if let Some(fields) = fields {
-        header.push('{');
-        header.push_str(&format_field_segment(fields));
-        header.push('}');
+        out.push('{');
+        write_field_segment(out, fields);
+        out.push('}');
     }
-    header.push(':');
-    header
+    out.push(':');
 }
 
 fn is_encodable_primitive(value: &Val) -> bool {
@@ -235,31 +285,27 @@ fn extract_tabular_fields(rows: &[&IndexMap<String, Val>]) -> Option<Vec<FieldNo
     if rows.is_empty() {
         return None;
     }
-    let first_keys: Vec<&String> = js_ordered_entries(rows[0].iter())
-        .into_iter()
-        .map(|(key, _)| key)
-        .collect();
-    if first_keys.is_empty() {
+    let first = rows[0];
+    if first.is_empty() {
         return None;
     }
+    let keys: Vec<&String> = first.keys().collect();
+    let column_count = keys.len();
+    let mut columns: Vec<Vec<&Val>> = Vec::with_capacity(column_count);
+    for _ in 0..column_count {
+        columns.push(Vec::with_capacity(rows.len()));
+    }
     for row in rows {
-        if row.len() != first_keys.len() {
+        if row.len() != column_count {
             return None;
         }
-        for key in &first_keys {
-            if !row.contains_key(*key) {
-                return None;
-            }
+        for (column, key) in keys.iter().enumerate() {
+            columns[column].push(row.get(*key)?);
         }
     }
-    let mut field_nodes = Vec::with_capacity(first_keys.len());
-    for key in first_keys {
-        let values: Vec<&Val> = rows
-            .iter()
-            .map(|row| row.get(key).expect("checked key presence"))
-            .collect();
-        let node = classify_column(key.clone(), &values)?;
-        field_nodes.push(node);
+    let mut field_nodes = Vec::with_capacity(column_count);
+    for (key, column) in keys.into_iter().zip(columns.iter()) {
+        field_nodes.push(classify_column(key.clone(), column)?);
     }
     Some(field_nodes)
 }
@@ -279,12 +325,11 @@ fn extract_tabular_fields_from_array(items: &[Val]) -> Option<Vec<FieldNode>> {
 }
 
 fn extract_keyed_tabular_fields(obj: &IndexMap<String, Val>) -> Option<Vec<FieldNode>> {
-    let entries = js_ordered_entries(obj.iter());
-    if entries.len() < 2 {
+    if obj.len() < 2 {
         return None;
     }
-    let mut rows: Vec<&IndexMap<String, Val>> = Vec::with_capacity(entries.len());
-    for (_, value) in &entries {
+    let mut rows: Vec<&IndexMap<String, Val>> = Vec::with_capacity(obj.len());
+    for (_, value) in obj {
         match value {
             Val::Object(entry) if !entry.is_empty() => rows.push(entry),
             _ => return None,
@@ -314,13 +359,12 @@ fn classify_column(name: String, values: &[&Val]) -> Option<FieldNode> {
     })
 }
 
-fn collect_row_leaves(row: &IndexMap<String, Val>, fields: &[FieldNode]) -> Vec<Val> {
-    let mut leaves = Vec::new();
-    collect_leaf_values(row, fields, &mut leaves);
-    leaves
-}
-
-fn collect_leaf_values(row: &IndexMap<String, Val>, fields: &[FieldNode], leaves: &mut Vec<Val>) {
+fn write_leaf_values(
+    out: &mut String,
+    row: &IndexMap<String, Val>,
+    fields: &[FieldNode],
+    first: &mut bool,
+) {
     for field in fields {
         let value = row.get(&field.name).expect("tabular field present");
         if let Some(children) = &field.children {
@@ -328,235 +372,231 @@ fn collect_leaf_values(row: &IndexMap<String, Val>, fields: &[FieldNode], leaves
                 Val::Object(obj) => obj,
                 _ => panic!("tabular nested field is an object"),
             };
-            collect_leaf_values(nested, children, leaves);
+            write_leaf_values(out, nested, children, first);
         } else {
-            leaves.push(value.clone());
+            if !*first {
+                out.push(',');
+            }
+            *first = false;
+            write_primitive(out, value);
         }
     }
 }
 
-fn encode_json_value(value: &Val, depth: usize, lines: &mut Vec<String>) {
+fn write_row_leaves(out: &mut String, row: &IndexMap<String, Val>, fields: &[FieldNode]) {
+    let mut first = true;
+    write_leaf_values(out, row, fields, &mut first);
+}
+
+fn write_json_value(value: &Val, depth: usize, writer: &mut Writer) {
     if is_encodable_primitive(value) {
-        let encoded = match value {
-            Val::String(text) if text.starts_with('\u{FEFF}') => {
-                format!("\"{}\"", escape_string(text))
+        writer.new_line(depth);
+        if let Val::String(text) = value {
+            if text.starts_with('\u{FEFF}') {
+                writer.out.push('"');
+                write_escaped(&mut writer.out, text);
+                writer.out.push('"');
+                return;
             }
-            _ => encode_primitive(value),
-        };
-        if !encoded.is_empty() {
-            lines.push(encoded);
         }
+        write_primitive(&mut writer.out, value);
         return;
     }
     match value {
-        Val::Array(items) => encode_array_lines(None, items, depth, lines),
+        Val::Array(items) => write_array(None, items, depth, writer),
         Val::Object(obj) => {
             if let Some(fields) = extract_keyed_tabular_fields(obj) {
-                encode_keyed_object_lines(None, obj, &fields, depth, lines);
+                write_keyed_object(None, obj, &fields, depth, writer);
             } else {
-                let entries = js_ordered_entries(obj.iter());
-                encode_object_entries_lines(&entries, depth, lines);
+                write_object_entries(obj.iter(), depth, writer);
             }
         }
         _ => {}
     }
 }
 
-fn encode_object_entries_lines(entries: &[(&String, &Val)], depth: usize, lines: &mut Vec<String>) {
+fn write_object_entries<'a, I>(entries: I, depth: usize, writer: &mut Writer)
+where
+    I: Iterator<Item = (&'a String, &'a Val)>,
+{
     for (key, value) in entries {
-        encode_key_value_pair_lines(key, value, depth, lines);
+        write_key_value_pair(key, value, depth, writer);
     }
 }
 
-fn encode_key_value_pair_lines(key: &str, value: &Val, depth: usize, lines: &mut Vec<String>) {
-    let encoded_key = encode_key(key);
+fn write_key_value_pair(key: &str, value: &Val, depth: usize, writer: &mut Writer) {
     if is_encodable_primitive(value) {
-        lines.push(indented_line(
-            depth,
-            &format!("{}: {}", encoded_key, encode_primitive(value)),
-        ));
+        writer.new_line(depth);
+        write_key(&mut writer.out, key);
+        writer.out.push_str(": ");
+        write_primitive(&mut writer.out, value);
     } else if let Val::Array(items) = value {
-        encode_array_lines(Some(key), items, depth, lines);
+        write_array(Some(key), items, depth, writer);
     } else if let Val::Object(obj) = value {
         if let Some(fields) = extract_keyed_tabular_fields(obj) {
-            encode_keyed_object_lines(Some(key), obj, &fields, depth, lines);
+            write_keyed_object(Some(key), obj, &fields, depth, writer);
             return;
         }
-        lines.push(indented_line(depth, &format!("{}:", encoded_key)));
+        writer.new_line(depth);
+        write_key(&mut writer.out, key);
+        writer.out.push(':');
         if !obj.is_empty() {
-            let entries = js_ordered_entries(obj.iter());
-            encode_object_entries_lines(&entries, depth + 1, lines);
+            write_object_entries(obj.iter(), depth + 1, writer);
         }
     }
 }
 
-fn encode_keyed_object_lines(
+fn write_keyed_object(
     key: Option<&str>,
     value: &IndexMap<String, Val>,
     fields: &[FieldNode],
     depth: usize,
-    lines: &mut Vec<String>,
+    writer: &mut Writer,
 ) {
-    let entries = js_ordered_entries(value.iter());
-    lines.push(indented_line(
-        depth,
-        &format_header(entries.len(), key, Some(fields), true),
-    ));
-    encode_keyed_entry_rows_lines(&entries, fields, depth + 1, lines);
+    writer.new_line(depth);
+    write_header(&mut writer.out, value.len(), key, Some(fields), true);
+    write_keyed_entry_rows(value.iter(), fields, depth + 1, writer);
 }
 
-fn encode_keyed_entry_rows_lines(
-    entries: &[(&String, &Val)],
+fn write_keyed_entry_rows<'a, I>(
+    entries: I,
     fields: &[FieldNode],
     depth: usize,
-    lines: &mut Vec<String>,
-) {
+    writer: &mut Writer,
+) where
+    I: Iterator<Item = (&'a String, &'a Val)>,
+{
     for (entry_key, entry_value) in entries {
         let obj = match entry_value {
             Val::Object(obj) => obj,
             _ => panic!("keyed tabular entry is an object"),
         };
-        let leaves = collect_row_leaves(obj, fields);
-        lines.push(indented_line(
-            depth,
-            &format!(
-                "{}: {}",
-                encode_key(entry_key),
-                encode_and_join_primitives(&leaves)
-            ),
-        ));
+        writer.new_line(depth);
+        write_key(&mut writer.out, entry_key);
+        writer.out.push_str(": ");
+        write_row_leaves(&mut writer.out, obj, fields);
     }
 }
 
-fn encode_array_lines(key: Option<&str>, items: &[Val], depth: usize, lines: &mut Vec<String>) {
+fn write_array(key: Option<&str>, items: &[Val], depth: usize, writer: &mut Writer) {
     if items.is_empty() {
-        let line = match key {
-            Some(key) => format!("{}: []", encode_key(key)),
-            None => "[]".to_string(),
-        };
-        lines.push(indented_line(depth, &line));
+        writer.new_line(depth);
+        if let Some(key) = key {
+            write_key(&mut writer.out, key);
+            writer.out.push_str(": []");
+        } else {
+            writer.out.push_str("[]");
+        }
         return;
     }
     if is_array_of_primitives(items) {
-        lines.push(indented_line(depth, &encode_inline_array_line(items, key)));
+        writer.new_line(depth);
+        write_inline_array_line(&mut writer.out, items, key);
         return;
     }
-    if is_array_of_arrays(items) {
-        if items.iter().all(|item| match item {
+    if is_array_of_arrays(items)
+        && items.iter().all(|item| match item {
             Val::Array(arr) => is_array_of_primitives(arr),
             _ => false,
-        }) {
-            encode_array_of_arrays_as_list_items_lines(key, items, depth, lines);
-            return;
-        }
+        })
+    {
+        write_array_of_arrays_as_list_items(key, items, depth, writer);
+        return;
     }
     if is_array_of_objects(items) {
         if let Some(fields) = extract_tabular_fields_from_array(items) {
-            encode_array_of_objects_as_tabular_lines(key, items, &fields, depth, lines);
+            write_array_of_objects_as_tabular(key, items, &fields, depth, writer);
         } else {
-            encode_mixed_array_as_list_items_lines(key, items, depth, lines);
+            write_mixed_array_as_list_items(key, items, depth, writer);
         }
         return;
     }
-    encode_mixed_array_as_list_items_lines(key, items, depth, lines);
+    write_mixed_array_as_list_items(key, items, depth, writer);
 }
 
-fn encode_array_of_arrays_as_list_items_lines(
+fn write_array_of_arrays_as_list_items(
     prefix: Option<&str>,
     values: &[Val],
     depth: usize,
-    lines: &mut Vec<String>,
+    writer: &mut Writer,
 ) {
-    lines.push(indented_line(
-        depth,
-        &format_header(values.len(), prefix, None, false),
-    ));
+    writer.new_line(depth);
+    write_header(&mut writer.out, values.len(), prefix, None, false);
     for value in values {
         if let Val::Array(arr) = value {
             if is_array_of_primitives(arr) {
-                let array_line = encode_inline_array_line(arr, None);
-                lines.push(indented_list_item(depth + 1, &array_line));
+                writer.new_line(depth + 1);
+                writer.out.push_str("- ");
+                write_inline_array_line(&mut writer.out, arr, None);
             }
         }
     }
 }
 
-fn encode_inline_array_line(values: &[Val], prefix: Option<&str>) -> String {
-    let header = format_header(values.len(), prefix, None, false);
-    let joined = encode_and_join_primitives(values);
-    if values.is_empty() {
-        header
-    } else {
-        format!("{} {}", header, joined)
+fn write_inline_array_line(out: &mut String, values: &[Val], prefix: Option<&str>) {
+    write_header(out, values.len(), prefix, None, false);
+    if !values.is_empty() {
+        out.push(' ');
+        write_join_primitives(out, values);
     }
 }
 
-fn encode_array_of_objects_as_tabular_lines(
+fn write_array_of_objects_as_tabular(
     prefix: Option<&str>,
     rows: &[Val],
     fields: &[FieldNode],
     depth: usize,
-    lines: &mut Vec<String>,
+    writer: &mut Writer,
 ) {
-    lines.push(indented_line(
-        depth,
-        &format_header(rows.len(), prefix, Some(fields), false),
-    ));
-    write_tabular_rows_lines(rows, fields, depth + 1, lines);
+    writer.new_line(depth);
+    write_header(&mut writer.out, rows.len(), prefix, Some(fields), false);
+    write_tabular_rows(rows, fields, depth + 1, writer);
 }
 
-fn write_tabular_rows_lines(
-    rows: &[Val],
-    fields: &[FieldNode],
-    depth: usize,
-    lines: &mut Vec<String>,
-) {
+fn write_tabular_rows(rows: &[Val], fields: &[FieldNode], depth: usize, writer: &mut Writer) {
     for row in rows {
         if let Val::Object(obj) = row {
-            let leaves = collect_row_leaves(obj, fields);
-            lines.push(indented_line(depth, &encode_and_join_primitives(&leaves)));
+            writer.new_line(depth);
+            write_row_leaves(&mut writer.out, obj, fields);
         }
     }
 }
 
-fn encode_mixed_array_as_list_items_lines(
+fn write_mixed_array_as_list_items(
     prefix: Option<&str>,
     items: &[Val],
     depth: usize,
-    lines: &mut Vec<String>,
+    writer: &mut Writer,
 ) {
-    lines.push(indented_line(
-        depth,
-        &format_header(items.len(), prefix, None, false),
-    ));
+    writer.new_line(depth);
+    write_header(&mut writer.out, items.len(), prefix, None, false);
     for item in items {
-        encode_list_item_value_lines(item, depth + 1, lines);
+        write_list_item_value(item, depth + 1, writer);
     }
 }
 
-fn encode_object_as_list_item_lines(
-    obj: &IndexMap<String, Val>,
-    depth: usize,
-    lines: &mut Vec<String>,
-) {
+fn write_object_as_list_item(obj: &IndexMap<String, Val>, depth: usize, writer: &mut Writer) {
     if obj.is_empty() {
-        lines.push(indented_line(depth, "-"));
+        writer.new_line(depth);
+        writer.out.push('-');
         return;
     }
-    let entries = js_ordered_entries(obj.iter());
-    let (first_key, first_value) = entries[0];
-    let rest = &entries[1..];
-
+    let (first_key, first_value) = obj.iter().next().expect("nonempty object");
     if let Val::Array(first_items) = first_value {
         if is_array_of_objects(first_items) {
             if let Some(fields) = extract_tabular_fields_from_array(first_items) {
-                lines.push(indented_list_item(
-                    depth,
-                    &format_header(first_items.len(), Some(first_key), Some(&fields), false),
-                ));
-                write_tabular_rows_lines(first_items, &fields, depth + 2, lines);
-                if !rest.is_empty() {
-                    encode_object_entries_lines(rest, depth + 1, lines);
+                writer.new_line(depth);
+                writer.out.push_str("- ");
+                write_header(
+                    &mut writer.out,
+                    first_items.len(),
+                    Some(first_key),
+                    Some(&fields),
+                    false,
+                );
+                write_tabular_rows(first_items, &fields, depth + 2, writer);
+                if obj.len() > 1 {
+                    write_object_entries(obj.iter().skip(1), depth + 1, writer);
                 }
                 return;
             }
@@ -564,86 +604,82 @@ fn encode_object_as_list_item_lines(
     }
     if let Val::Object(first_obj) = first_value {
         if let Some(keyed_fields) = extract_keyed_tabular_fields(first_obj) {
-            let keyed_entries = js_ordered_entries(first_obj.iter());
-            lines.push(indented_list_item(
-                depth,
-                &format_header(
-                    keyed_entries.len(),
-                    Some(first_key),
-                    Some(&keyed_fields),
-                    true,
-                ),
-            ));
-            encode_keyed_entry_rows_lines(&keyed_entries, &keyed_fields, depth + 2, lines);
-            if !rest.is_empty() {
-                encode_object_entries_lines(rest, depth + 1, lines);
+            writer.new_line(depth);
+            writer.out.push_str("- ");
+            write_header(
+                &mut writer.out,
+                first_obj.len(),
+                Some(first_key),
+                Some(&keyed_fields),
+                true,
+            );
+            write_keyed_entry_rows(first_obj.iter(), &keyed_fields, depth + 2, writer);
+            if obj.len() > 1 {
+                write_object_entries(obj.iter().skip(1), depth + 1, writer);
             }
             return;
         }
     }
 
-    let encoded_key = encode_key(first_key);
     if is_encodable_primitive(first_value) {
-        lines.push(indented_list_item(
-            depth,
-            &format!("{}: {}", encoded_key, encode_primitive(first_value)),
-        ));
+        writer.new_line(depth);
+        writer.out.push_str("- ");
+        write_key(&mut writer.out, first_key);
+        writer.out.push_str(": ");
+        write_primitive(&mut writer.out, first_value);
     } else if let Val::Array(first_items) = first_value {
         if first_items.is_empty() {
-            lines.push(indented_list_item(depth, &format!("{}: []", encoded_key)));
+            writer.new_line(depth);
+            writer.out.push_str("- ");
+            write_key(&mut writer.out, first_key);
+            writer.out.push_str(": []");
         } else if is_array_of_primitives(first_items) {
-            lines.push(indented_list_item(
-                depth,
-                &format!(
-                    "{}{}",
-                    encoded_key,
-                    encode_inline_array_line(first_items, None)
-                ),
-            ));
+            writer.new_line(depth);
+            writer.out.push_str("- ");
+            write_key(&mut writer.out, first_key);
+            write_inline_array_line(&mut writer.out, first_items, None);
         } else {
-            lines.push(indented_list_item(
-                depth,
-                &format!(
-                    "{}{}",
-                    encoded_key,
-                    format_header(first_items.len(), None, None, false)
-                ),
-            ));
+            writer.new_line(depth);
+            writer.out.push_str("- ");
+            write_key(&mut writer.out, first_key);
+            write_header(&mut writer.out, first_items.len(), None, None, false);
             for item in first_items {
-                encode_list_item_value_lines(item, depth + 2, lines);
+                write_list_item_value(item, depth + 2, writer);
             }
         }
     } else if let Val::Object(first_obj) = first_value {
-        lines.push(indented_list_item(depth, &format!("{}:", encoded_key)));
+        writer.new_line(depth);
+        writer.out.push_str("- ");
+        write_key(&mut writer.out, first_key);
+        writer.out.push(':');
         if !first_obj.is_empty() {
-            let entries = js_ordered_entries(first_obj.iter());
-            encode_object_entries_lines(&entries, depth + 2, lines);
+            write_object_entries(first_obj.iter(), depth + 2, writer);
         }
     }
-    if !rest.is_empty() {
-        encode_object_entries_lines(rest, depth + 1, lines);
+    if obj.len() > 1 {
+        write_object_entries(obj.iter().skip(1), depth + 1, writer);
     }
 }
 
-fn encode_list_item_value_lines(value: &Val, depth: usize, lines: &mut Vec<String>) {
+fn write_list_item_value(value: &Val, depth: usize, writer: &mut Writer) {
     if is_encodable_primitive(value) {
-        lines.push(indented_list_item(depth, &encode_primitive(value)));
+        writer.new_line(depth);
+        writer.out.push_str("- ");
+        write_primitive(&mut writer.out, value);
     } else if let Val::Array(items) = value {
         if is_array_of_primitives(items) {
-            lines.push(indented_list_item(
-                depth,
-                &encode_inline_array_line(items, None),
-            ));
+            writer.new_line(depth);
+            writer.out.push_str("- ");
+            write_inline_array_line(&mut writer.out, items, None);
         } else {
-            lines.push(indented_list_item(
-                depth,
-                &format_header(items.len(), None, None, false),
-            ));
+            writer.new_line(depth);
+            writer.out.push_str("- ");
+            write_header(&mut writer.out, items.len(), None, None, false);
             for item in items {
-                encode_list_item_value_lines(item, depth + 1, lines);
+                write_list_item_value(item, depth + 1, writer);
             }
         }
     } else if let Val::Object(obj) = value {
-        encode_object_as_list_item_lines(obj, depth, lines);
+        write_object_as_list_item(obj, depth, writer);
     }
 }

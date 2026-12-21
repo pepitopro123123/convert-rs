@@ -11,9 +11,11 @@ name = "convert_core"
 path = "src/lib.rs"
 
 [dependencies]
+base64-simd = "0.8"
 chrono = "0.4"
 encoding_rs = "0.8"
 indexmap = { version = "2", features = ["serde"] }
+mimalloc = { version = "0.1", default-features = false }
 regress = "0.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
