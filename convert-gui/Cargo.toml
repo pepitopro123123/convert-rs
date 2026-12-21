@@ -1,6 +1,6 @@
 [package]
 name = "convert-gui"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-2.0-or-later"
 description = "Native desktop GUI for the Rust port of p2r3/convert"
