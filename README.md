@@ -141,23 +141,23 @@ ConvertRS was benchmarked against the original TypeScript handlers from [`p2r3/c
 
 | Conversion | Handler | Input | Original TS (ms) | ConvertRS (ms) | Speedup |
 | :-- | :-- | :-- | --: | --: | --: |
-| JSON → TOON | `toon` | `records.json` (1.95 MiB) | 45.28 | 184.30 | 0.25× |
-| TOON → JSON | `toon` | `records.toon` (1.25 MiB) | 134.25 | 104.19 | 1.29× |
-| JSON → BSON | `bson` | `records.json` (1.95 MiB) | 22.37 | 62.08 | 0.36× |
-| BSON → JSON | `bson` | `records.bson` (2.00 MiB) | 41.44 | 98.98 | 0.42× |
-| UTF-8 text → UTF-16 LE | `textEncoding` | `text.txt` (2.00 MiB) | 25.35 | 7.15 | 3.55× |
-| Text → Rust source | `textToSource` | `source.txt` (1.00 MiB) | 33.17 | 7.20 | 4.61× |
-| JSON → Minecraft `.lang` | `minecraftLang` | `lang.json` (1.68 MiB) | 10.85 | 28.08 | 0.39× |
-| PNG → HTML embed | `htmlEmbed` | `image.png` (4.00 MiB) | 1.42 | 14.25 | 0.10× |
-| EXE → batch wrapper | `exeToBat` | `tool.exe` (3.00 MiB) | 1.77 | 11.16 | 0.16× |
-| PCM s16le → WAV | `wavebreak` | `audio.s16le` (16.00 MiB) | 3.30 | 6.76 | 0.49× |
-| ICO → CUR | `curani` | `icon.ico` (2.00 MiB) | 0.11 | 0.71 | 0.15× |
+| JSON → TOON | `toon` | `records.json` (1.95 MiB) | 20.03 | 16.18 | 1.24× |
+| TOON → JSON | `toon` | `records.toon` (1.25 MiB) | 77.18 | 31.31 | 2.46× |
+| JSON → BSON | `bson` | `records.json` (1.95 MiB) | 11.62 | 3.49 | 3.33× |
+| BSON → JSON | `bson` | `records.bson` (2.00 MiB) | 24.63 | 6.04 | 4.08× |
+| UTF-8 text → UTF-16 LE | `textEncoding` | `text.txt` (2.00 MiB) | 17.54 | 3.38 | 5.20× |
+| Text → Rust source | `textToSource` | `source.txt` (1.00 MiB) | 21.74 | 3.84 | 5.66× |
+| JSON → Minecraft `.lang` | `minecraftLang` | `lang.json` (1.68 MiB) | 6.72 | 3.53 | 1.90× |
+| PNG → HTML embed | `htmlEmbed` | `image.png` (4.00 MiB) | 1.29 | 0.35 | 3.73× |
+| EXE → batch wrapper | `exeToBat` | `tool.exe` (3.00 MiB) | 1.05 | 0.26 | 4.07× |
+| PCM s16le → WAV | `wavebreak` | `audio.s16le` (16.00 MiB) | 2.60 | 0.66 | 3.92× |
+| ICO → CUR | `curani` | `icon.ico` (2.00 MiB) | 0.09 | 0.08 | 1.05× |
 
 Speedup is original time divided by ConvertRS time; above 1× means ConvertRS is faster.
 
-**ConvertRS is faster in 3 of 11 scenarios and slower in 8.** It wins on Text → Rust source (4.61×), UTF-8 → UTF-16 LE (3.55×) and TOON → JSON (1.29×). The original is faster on the other eight, most sharply on PNG → HTML embed (0.10×), ICO → CUR (0.15×) and EXE → batch wrapper (0.16×), where the TypeScript handlers call native `Buffer` / `Uint8Array` base64 helpers while the Rust paths use straightforward byte loops. TOON encoding, both BSON directions and Minecraft `.lang` encoding also favor the original in their current implementations.
+**ConvertRS is faster in all 11 scenarios.** The largest gains are Text → Rust source (5.66×), UTF-8 → UTF-16 LE (5.20×), BSON → JSON (4.08×), EXE → batch wrapper (4.07×), PCM s16le → WAV (3.92×) and PNG → HTML embed (3.73×). ICO → CUR is the closest at 1.05×, where both sides are dominated by copying the 2 MiB output buffer. All 11 outputs remain byte-identical between the two engines.
 
-These are **handler-only** numbers from one machine (Windows 11 x64, AMD Ryzen 7 5700X, Rust 1.100.0, Bun 1.5.0): process startup, format detection, graph search, disk I/O, GUI rendering and the original web app's worker/comlink messaging are excluded, and the original runs on Bun's JavaScriptCore JIT without browser overhead. Treat them as a comparison of the current conversion kernels, not end-to-end app latency. Raw samples, environment metadata, output sizes and SHA-256 hashes are in [`benchmarks/results/2026-12-20-windows-x64.json`](benchmarks/results/2026-12-20-windows-x64.json); methodology and reproduction steps are in [`benchmarks/README.md`](benchmarks/README.md).
+These are **handler-only** numbers from one machine (Windows 11 x64, AMD Ryzen 7 5700X, Rust 1.100.0, Bun 1.5.0): process startup, format detection, graph search, disk I/O, GUI rendering and the original web app's worker/comlink messaging are excluded, and the original runs on Bun's JavaScriptCore JIT without browser overhead. Treat them as a comparison of the current conversion kernels, not end-to-end app latency. Raw samples, environment metadata, output sizes and SHA-256 hashes are in [`benchmarks/results/2026-12-21-windows-x64.json`](benchmarks/results/2026-12-21-windows-x64.json); methodology and reproduction steps are in [`benchmarks/README.md`](benchmarks/README.md).
 
 ## Architecture
 
