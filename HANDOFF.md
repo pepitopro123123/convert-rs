@@ -77,7 +77,9 @@ Usage: `convert-rs convert image.png --to webp --set quality=70` (GUI uses defau
 Committed on `master` as `d2b94a6` (handler) and `d20d0ba` (workspace version bumped to 0.2.0),
 annotated tag `v0.2.0` (`7c241af`), both pushed to `https://github.com/pepitopro123123/convert-rs`.
 Release published 2026-12-21T23:50:34Z: `https://github.com/pepitopro123123/convert-rs/releases/tag/v0.2.0`
-(id `492025214`), title "Convert to it! Rust Port v0.2.0", empty body (ADR-019), assets
+(id `492025214`), title "Convert to it! Rust Port v0.2.0", short changelog body (609 chars: the
+new `pngWebp` handler, exposed format options, `do_convert_with_options`, 0.2.0 bump and 99
+tests; added at the user's request, see ADR-019), assets
 `convert-gui.exe` (12,634,112 B, SHA-256 `8ee8b981...`), `convert-rs.exe` (3,012,608 B, SHA-256
 `df42b652...`), `convert-gui.ico` (34,810 B), `convert-v0.2.0-windows-x64.zip` + alias
 `convert-windows-x64.zip` (6,750,219 B), `convert-v0.2.0-sources.zip` (2,324,512 B) and
@@ -281,10 +283,12 @@ target combo, overwrite checkbox, results card with "Abrir").
   repository root; `README.md` and `LICENSE` stay at the root. No Rust source or test referenced
   files outside the old `rust/` tree.
 - ADR-019 (2026-12-21): release publishing aligned with the reference Rust repos: SemVer tag
-  `vX.Y.Z` and clean release title, body kept empty per the user's public-release rule,
-  versioned portable bundle + stable alias, Rust-only sources archive from the tag, and
-  `SHA256SUMS.txt`. Release `490534926` renamed in place from `rust-port-v0.1.0` to
-  `v0.1.0`; `scripts/package-release.ps1` reproduces the asset set.
+  `vX.Y.Z` and clean release title, originally body kept empty per the user's public-release rule
+  (v0.1.0 stays empty); for `v0.2.0` the user asked to publish the changelog in the release body,
+  so it lists the added features without hashes or internal details. Versioned portable bundle +
+  stable alias, Rust-only sources archive from the tag, and `SHA256SUMS.txt`. Release `490534926`
+  renamed in place from `rust-port-v0.1.0` to `v0.1.0`; `scripts/package-release.ps1` reproduces
+  the asset set.
 - ADR-003..004: exact TS semantics for core, sync `FormatHandler` + sync `search_path` iterator,
   `detect_formats` empty-on-no-match deviation.
 - ADR-005: sync core API (`SearchPathOptions::is_cancelled` polled every 1000 iterations).
