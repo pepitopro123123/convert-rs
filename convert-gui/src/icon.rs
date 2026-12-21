@@ -551,6 +551,12 @@ fn rotate(p: Pos2, center: Pos2, angle: f32) -> Pos2 {
     center + vec2(d.x * cos - d.y * sin, d.x * sin + d.y * cos)
 }
 
+/// Product name shown in the window title, logo row and Help heading.
+pub const BRAND_NAME: &str = "ConvertRS";
+
+/// Brand orange used for the rotate-arrows logo in the UI.
+pub const LOGO_ORANGE: Color32 = rgb(0xf97316);
+
 /// The `RefreshCcw` logo (two arcs with bracket arrowheads), optionally rotated.
 pub fn paint_logo(painter: &Painter, rect: Rect, color: Color32, rotation_rad: f32) {
     let size = rect.width().min(rect.height());
@@ -679,8 +685,8 @@ fn point_in_triangle(p: (f32, f32), t: &[(f32, f32); 3]) -> bool {
     !(has_neg && has_pos)
 }
 
-/// Generates the 256Ã—256 RGBA window/taskbar icon: white rotate arrows on a blue
-/// rounded square, supersampled 4Ã—4 for smooth edges.
+/// Generates the 256x256 RGBA window/taskbar icon: white rotate arrows on an orange
+/// rounded square, supersampled 4x4 for smooth edges.
 pub fn app_icon() -> egui::IconData {
     const SIZE: usize = 256;
     const SS: usize = 4;
@@ -712,8 +718,8 @@ pub fn app_icon() -> egui::IconData {
         })
         .collect();
 
-    let top = [0x31_u8 as f32, 0x92_u8 as f32, 0xee_u8 as f32];
-    let bottom = [0x1a_u8 as f32, 0x70_u8 as f32, 0xd0_u8 as f32];
+    let top = [0xfb_u8 as f32, 0x92_u8 as f32, 0x3c_u8 as f32];
+    let bottom = [0xea_u8 as f32, 0x58_u8 as f32, 0x0c_u8 as f32];
     let samples = (SS * SS) as f32;
 
     for py in 0..SIZE {
@@ -777,5 +783,41 @@ pub fn app_icon() -> egui::IconData {
         rgba,
         width: SIZE as u32,
         height: SIZE as u32,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn brand_is_convert_rs_with_orange_app_icon() {
+        assert_eq!(BRAND_NAME, "ConvertRS");
+        assert_eq!(LOGO_ORANGE, Color32::from_rgb(0xf9, 0x73, 0x16));
+
+        let icon = app_icon();
+        assert_eq!((icon.width, icon.height), (256, 256));
+        let pixel = |x: usize, y: usize| {
+            let i = (y * 256 + x) * 4;
+            [
+                icon.rgba[i],
+                icon.rgba[i + 1],
+                icon.rgba[i + 2],
+                icon.rgba[i + 3],
+            ]
+        };
+        let top = pixel(128, 18);
+        assert_eq!(top[3], 255);
+        assert!(
+            top[0] > 230 && (120..180).contains(&top[1]) && top[2] < 100,
+            "top background should be orange: {top:?}"
+        );
+        let bottom = pixel(128, 238);
+        assert_eq!(bottom[3], 255);
+        assert!(
+            bottom[0] > 210 && bottom[1] < 120 && bottom[2] < 50,
+            "bottom background should be deep orange: {bottom:?}"
+        );
+        assert_eq!(pixel(128, 56), [255, 255, 255, 255]);
     }
 }

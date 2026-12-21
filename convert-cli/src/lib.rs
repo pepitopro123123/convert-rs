@@ -329,7 +329,7 @@ fn print_table(headers: &[&str], rows: &[Vec<String>]) {
 fn print_help() {
     println!(
         "\
-convert-rs - native Rust port of p2r3/convert
+convert-rs (ConvertRS) - native Rust port of p2r3/convert
 
 USAGE:
     convert-rs <command> [options]

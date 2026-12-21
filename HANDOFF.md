@@ -22,6 +22,33 @@ original "Convert to it!" UI, `convert-gui.exe`, done - see ADR-016/ADR-017). In
 (not `convert`) because Windows' built-in `C:\Windows\System32\convert.exe` shadows `convert`
 on PATH.
 
+Branding (ADR-020, 2026-12-20): product name **ConvertRS** (window title, in-app logo,
+Help heading, README) with an orange logo (`#f97316`; app icon gradient `#fb923c` ->
+`#ea580c` with white arrows). `docs/assets/icon.png` and
+`docs/screenshots/{upload,formats,run}.png` were recaptured from the rebuilt release GUI;
+`convert-gui.ico` was regenerated (34,810 B, 7 sizes 16..256). Rebuilt `convert-gui.exe`
+(12,026,368 B, SHA-256 `6E84EA3CAFD11F3E26A2D14F2203288ECF32FB01894F43CB6B6E110C424038B7`)
+and `convert-rs.exe` (2,297,856 B, SHA-256
+`BF4E8718E01B3A7F0DC563EC9731A4E85F810DFBA943A25DE7AD3B2DBD5EB24D`) are installed in
+`.local\bin` with the orange `convert-gui.ico`; published `v0.1.0` release assets and
+`scripts/package-release.ps1` are untouched. Workspace tests: 91 passed (new
+`icon::tests::brand_is_convert_rs_with_orange_app_icon`).
+
+Benchmarks (2026-12-20, branch `feat/convert-rs-branding`, commit `bba5318`): added
+`benchmarks/run_benchmarks.ts`, `benchmarks/README.md` and
+`convert-core/examples/bench_handler.rs`. It compares handler `do_convert`/`doConvert`
+in-process on identical deterministic inputs (Rust release example vs upstream TypeScript
+under Bun 1.5.0, upstream commit `1546255`; 3 warmups, 15 reps, SHA-256 byte-identical
+outputs required). Recorded run in `benchmarks/results/2026-12-20-windows-x64.json`
+(Windows 11 x64, Ryzen 7 5700X, rustc 1.100.0, Bun 1.5.0): 11/11 outputs identical;
+ConvertRS faster in 3/11 (Text -> Rust source 4.61x, UTF-8 -> UTF-16 LE 3.55x, TOON -> JSON
+1.29x) and slower in 8/11 (notably PNG -> HTML embed 0.10x, ICO -> CUR 0.15x, EXE -> batch
+0.16x, JSON -> TOON 0.25x, JSON -> BSON 0.36x, BSON -> JSON 0.42x); see
+README "Benchmarks" for the full table and caveats (handler-only, excludes startup/graph/I/O,
+upstream runs on Bun's JIT without browser/worker overhead). No production code changed;
+`cargo fmt --all -- --check` exit 0; `cargo test --workspace --no-fail-fast` exit 0 (91
+tests); quick benchmark smoke and final detached run exit 0. Not pushed.
+
 ## Status
 
 Wave 1 (browser-free core of `p2r3/convert`) is **ported and green**. Wave 2 has **ten pure
@@ -99,7 +126,7 @@ handler modules** ported and oracle-verified against the original TypeScript und
 - `convert-gui/` (native desktop GUI, ADR-016/ADR-017): crate `convert-gui`, binary
   `convert-gui`; deps `convert-cli`, `convert-core`, `serde_json`, `eframe 0.38` (glow,
   default_fonts, accesskit, clipboard) and `rfd 0.18`; no Electron / Node / browser.
-  - `src/main.rs`: eframe entry, window "Convert to it!" 1280x900 (min 780x600, centered), app
+  - `src/main.rs`: eframe entry, window "ConvertRS" 1280x900 (min 780x600, centered), app
     icon; `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`.
   - `src/app.rs`: `ConvertApp` state, actions, keyboard/mouse/clipboard-agnostic input,
     drag & drop, rfd dialogs, worker thread (`job::convert_one` → `WorkerMsg`), search
@@ -118,7 +145,7 @@ handler modules** ported and oracle-verified against the original TypeScript und
     (`assets/Inter-*.ttf`, SIL OFL + `Inter-LICENSE.txt`) as per-weight font families, with
     `seguisym.ttf`/`consola.ttf` from Windows when present and egui defaults as fallback;
     system theme initial preference.
-  - `src/icon.rs`: RGBA 256x256 app icon generated procedurally (blue rounded square + white
+  - `src/icon.rs`: RGBA 256x256 app icon generated procedurally (orange rounded square + white
     rotate arcs/arrowheads, 4x4 supersampling) and vector painters (`Icon::Settings`,
     `HelpCircle`, `Files`, `Sliders`, `Search`, `X`, `Check`, `ArrowRight`, `Upload`, `Folder`,
     `Pause`, `Play`, `Sun`, `Moon`, category/file icons, `paint_logo`).
@@ -163,9 +190,9 @@ Result: exit code 0:
 - `convert-core/tests/bson_test.rs`: 2 passed (210 oracle cases + malformed JSON)
 - `convert-core/tests/toon_test.rs`: 3 passed (605 oracle cases + malformed JSON + MIME errors)
 - `convert-core/tests/traversion_graph_test.rs`: 11 passed
-- `convert-gui` unit tests: 14 passed (9 `src/catalog.rs` + 5 `src/job.rs`)
+- `convert-gui` unit tests: 15 passed (9 `src/catalog.rs` + 5 `src/job.rs` + 1 `src/icon.rs`)
 
-Total 90 tests. `settings-rs` keeps its earlier 503/503 napi gate
+Total 91 tests. `settings-rs` keeps its earlier 503/503 napi gate
 (`audit.jsonl`); it is a separate excluded crate and not part of `cargo test --workspace`.
 
 Release (2026-12-16, after ADR-015): `cargo build --release -p convert-cli` exit 0 ->
@@ -390,7 +417,7 @@ Temp scan: `%TEMP%\handler-inventory.txt` (~98 entries under `src/handlers/`).
 - Headless/agent session: debug GUI builds attach a console and often start minimized; release
   builds use `windows_subsystem = "windows"`. `%LOCALAPPDATA%\Temp\opencode\gui-steps.ps1`
   (`-Exe`, `-Files`, `-Steps "click:x,y; wait:s; type:text; shot:path; ..."`) finds window
-  `Convert to it!` via `EnumWindows`, restores/moves it (do NOT include `0x0002` in
+  `ConvertRS` via `EnumWindows`, restores/moves it (do NOT include `0x0002` in
   `SetWindowPos` flags), clicks client coords via `ClientToScreen` + `mouse_event`, and saves
   PNGs. Screenshots include the 31px title bar + 8px borders; client area is 1280x900. Useful
   client coords (1280x900): From pill (533,104), To pill (750,104), search (400,165), first

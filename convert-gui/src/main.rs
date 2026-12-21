@@ -14,7 +14,7 @@ use std::sync::Arc;
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Convert to it!")
+            .with_title(icon::BRAND_NAME)
             .with_inner_size([1280.0, 900.0])
             .with_min_inner_size([780.0, 600.0])
             .with_icon(Arc::new(icon::app_icon())),
@@ -22,7 +22,7 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "Convert to it!",
+        icon::BRAND_NAME,
         options,
         Box::new(|cc| Ok(Box::new(ConvertApp::new(cc)))),
     )

@@ -1,4 +1,4 @@
-//! Immediate-mode painting for the desktop port of the "Convert to it!" UI.
+//! Immediate-mode painting for the ConvertRS desktop UI.
 //!
 //! Everything is drawn with plain `Painter` calls in window coordinates; the only real
 //! egui widgets are the two `TextEdit`s (search and output folder), placed at the end
@@ -21,7 +21,7 @@ const FOOTER_H: f32 = 28.0;
 const HEADER_H: f32 = 56.0;
 const BAR_H: f32 = 69.9;
 const PANEL_W: f32 = 320.0;
-const LOGO_NAME: &str = "Convert to it!";
+const LOGO_NAME: &str = icon::BRAND_NAME;
 
 // ---------------------------------------------------------------------------
 // Small shared helpers
@@ -323,9 +323,9 @@ impl ConvertApp {
             vec2(size, size),
         );
         let icon_color = if disabled {
-            with_opacity(p.primary, 0.55)
+            with_opacity(icon::LOGO_ORANGE, 0.55)
         } else {
-            p.primary
+            icon::LOGO_ORANGE
         };
         icon::paint_logo(painter, icon_rect, icon_color, rotation);
         if let Some(galley) = name_galley {
@@ -2840,7 +2840,7 @@ impl ConvertApp {
                 let mut y = 0.0_f32;
 
                 let h1 = painter.layout_job(LayoutJob::single_section(
-                    "Convert to it!".to_owned(),
+                    icon::BRAND_NAME.to_owned(),
                     h1_fmt,
                 ));
                 let h1_h = h1.size().y;

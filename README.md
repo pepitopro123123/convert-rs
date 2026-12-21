@@ -1,25 +1,25 @@
 <div align="center">
 
-<img src="docs/assets/icon.png" alt="Convert to it! app icon" width="104" />
+<img src="docs/assets/icon.png" alt="ConvertRS app icon" width="104" />
 
-# Convert to it! — Native Rust Port
+# ConvertRS — Native Rust Port
 
 **Truly universal, on-device file converter — a native desktop app and CLI written in pure Rust.**
 
-[![Latest release](https://img.shields.io/github/v/release/pepitopro123123/convert?style=flat-square&label=release&color=2383e2)](https://github.com/pepitopro123123/convert/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/pepitopro123123/convert-rs?style=flat-square&label=release&color=2383e2)](https://github.com/pepitopro123123/convert-rs/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--2.0--or--later-2ea043?style=flat-square)](LICENSE)
 [![Rust edition](https://img.shields.io/badge/rust-edition%202024-dea584?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4?style=flat-square&logo=windows&logoColor=white)](#download)
-[![Tests](https://img.shields.io/badge/tests-90%20passing-2ea043?style=flat-square)](#testing--verification)
+[![Tests](https://img.shields.io/badge/tests-91%20passing-2ea043?style=flat-square)](#testing--verification)
 
 <br />
 
-<a href="https://github.com/pepitopro123123/convert/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-latest_release-2383e2?style=for-the-badge&logo=github&logoColor=white" height="36"></a>
+<a href="https://github.com/pepitopro123123/convert-rs/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-latest_release-2383e2?style=for-the-badge&logo=github&logoColor=white" height="36"></a>
 <a href="#command-line-convert-rs"><img alt="CLI reference" src="https://img.shields.io/badge/CLI_reference-convert--rs-1f2328?style=for-the-badge" height="36"></a>
 
 <br /><br />
 
-<img src="docs/screenshots/formats.png" alt="Convert to it! native desktop app showing the format explorer with 29 output formats" width="860" />
+<img src="docs/screenshots/formats.png" alt="ConvertRS native desktop app showing the format explorer with 29 output formats" width="860" />
 
 <sub>The native format explorer — every format shown is compiled into the application.</sub>
 
@@ -27,9 +27,9 @@
 
 ## Overview
 
-This repository is a native Rust port of [p2r3/convert](https://github.com/p2r3/convert). One conversion engine powers two front ends: **convert-gui**, a desktop application that mirrors the original "Convert to it!" screens and workflow, and **convert-rs**, a scriptable command-line converter.
+This repository is **ConvertRS**, a native Rust port of [p2r3/convert](https://github.com/p2r3/convert). One conversion engine powers two front ends: **convert-gui**, a desktop application that mirrors the original "Convert to it!" screens and workflow, and **convert-rs**, a scriptable command-line converter.
 
-This fork is a Rust-only repository. The original web app source is not included here — it remains upstream at [p2r3/convert](https://github.com/p2r3/convert) and runs at [convert.to.it](https://convert.to.it/).
+This standalone repository is Rust-only. The original web app source is not included here — it remains upstream at [p2r3/convert](https://github.com/p2r3/convert) and runs at [convert.to.it](https://convert.to.it/).
 
 **No Electron, no Node.js, no browser.** The interface is painted natively with [egui/eframe](https://github.com/emilk/egui), and format detection, route search, settings handling and every handler are implemented in pure Rust.
 
@@ -43,14 +43,14 @@ This fork is a Rust-only repository. The original web app source is not included
 
 ## Download
 
-Grab the latest Windows x64 build from the [Releases](https://github.com/pepitopro123123/convert/releases/latest) page:
+Grab the latest Windows x64 build from the [Releases](https://github.com/pepitopro123123/convert-rs/releases/latest) page:
 
 | | Windows x64 |
 | :-- | :-- |
-| **Portable bundle** | [`convert-windows-x64.zip`](https://github.com/pepitopro123123/convert/releases/latest/download/convert-windows-x64.zip) — GUI, CLI, icon, README and LICENSE in one archive |
-| **Desktop GUI** | [`convert-gui.exe`](https://github.com/pepitopro123123/convert/releases/latest/download/convert-gui.exe) — single executable, no installer needed |
-| **Command line** | [`convert-rs.exe`](https://github.com/pepitopro123123/convert/releases/latest/download/convert-rs.exe) — terminal converter built on the same engine |
-| **App icon** | [`convert-gui.ico`](https://github.com/pepitopro123123/convert/releases/latest/download/convert-gui.ico) — optional icon for a desktop shortcut |
+| **Portable bundle** | [`convert-windows-x64.zip`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-windows-x64.zip) — GUI, CLI, icon, README and LICENSE in one archive |
+| **Desktop GUI** | [`convert-gui.exe`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.exe) — single executable, no installer needed |
+| **Command line** | [`convert-rs.exe`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-rs.exe) — terminal converter built on the same engine |
+| **App icon** | [`convert-gui.ico`](https://github.com/pepitopro123123/convert-rs/releases/latest/download/convert-gui.ico) — optional icon for a desktop shortcut |
 
 > **Notes**
 > - Each release uses a SemVer tag (`vX.Y.Z`) and attaches a versioned portable bundle (`convert-vX.Y.Z-windows-x64.zip`), a Rust-only source archive (`convert-vX.Y.Z-sources.zip`) and `SHA256SUMS.txt` with the SHA-256 of every asset.
@@ -62,8 +62,8 @@ Grab the latest Windows x64 build from the [Releases](https://github.com/pepitop
 ## Desktop GUI
 
 <p align="center">
-  <img src="docs/screenshots/upload.png" alt="Convert to it! upload screen" width="49%">
-  <img src="docs/screenshots/run.png" alt="Convert to it! finished conversion screen" width="49%">
+  <img src="docs/screenshots/upload.png" alt="ConvertRS upload screen" width="49%">
+  <img src="docs/screenshots/run.png" alt="ConvertRS finished conversion screen" width="49%">
 </p>
 <p align="center"><sub>Left: upload screen. Right: a finished conversion with its route and logs.</sub></p>
 
@@ -135,21 +135,47 @@ The current build compiles **9 handlers**, giving **42 input formats** and **29 
 
 The original web app offers many more handlers, including browser/WASM- and npm-bound ones. Porting status, verified behaviors and known gaps are tracked in [`HANDOFF.md`](HANDOFF.md). The format explorer and CLI catalog update automatically when handlers are registered in `convert-cli`.
 
+## Benchmarks
+
+ConvertRS was benchmarked against the original TypeScript handlers from [`p2r3/convert`](https://github.com/p2r3/convert) at commit `1546255`. Each engine runs its handler in-process on the same deterministic in-memory input: the Rust handler `do_convert` through [`convert-core/examples/bench_handler.rs`](convert-core/examples/bench_handler.rs), and the upstream `doConvert` under Bun 1.5.0. After 3 warmup runs, each scenario records 15 timed conversions and reports the median. Both engines must produce byte-identical output (verified with SHA-256) or the benchmark fails.
+
+| Conversion | Handler | Input | Original TS (ms) | ConvertRS (ms) | Speedup |
+| :-- | :-- | :-- | --: | --: | --: |
+| JSON → TOON | `toon` | `records.json` (1.95 MiB) | 45.28 | 184.30 | 0.25× |
+| TOON → JSON | `toon` | `records.toon` (1.25 MiB) | 134.25 | 104.19 | 1.29× |
+| JSON → BSON | `bson` | `records.json` (1.95 MiB) | 22.37 | 62.08 | 0.36× |
+| BSON → JSON | `bson` | `records.bson` (2.00 MiB) | 41.44 | 98.98 | 0.42× |
+| UTF-8 text → UTF-16 LE | `textEncoding` | `text.txt` (2.00 MiB) | 25.35 | 7.15 | 3.55× |
+| Text → Rust source | `textToSource` | `source.txt` (1.00 MiB) | 33.17 | 7.20 | 4.61× |
+| JSON → Minecraft `.lang` | `minecraftLang` | `lang.json` (1.68 MiB) | 10.85 | 28.08 | 0.39× |
+| PNG → HTML embed | `htmlEmbed` | `image.png` (4.00 MiB) | 1.42 | 14.25 | 0.10× |
+| EXE → batch wrapper | `exeToBat` | `tool.exe` (3.00 MiB) | 1.77 | 11.16 | 0.16× |
+| PCM s16le → WAV | `wavebreak` | `audio.s16le` (16.00 MiB) | 3.30 | 6.76 | 0.49× |
+| ICO → CUR | `curani` | `icon.ico` (2.00 MiB) | 0.11 | 0.71 | 0.15× |
+
+Speedup is original time divided by ConvertRS time; above 1× means ConvertRS is faster.
+
+**ConvertRS is faster in 3 of 11 scenarios and slower in 8.** It wins on Text → Rust source (4.61×), UTF-8 → UTF-16 LE (3.55×) and TOON → JSON (1.29×). The original is faster on the other eight, most sharply on PNG → HTML embed (0.10×), ICO → CUR (0.15×) and EXE → batch wrapper (0.16×), where the TypeScript handlers call native `Buffer` / `Uint8Array` base64 helpers while the Rust paths use straightforward byte loops. TOON encoding, both BSON directions and Minecraft `.lang` encoding also favor the original in their current implementations.
+
+These are **handler-only** numbers from one machine (Windows 11 x64, AMD Ryzen 7 5700X, Rust 1.100.0, Bun 1.5.0): process startup, format detection, graph search, disk I/O, GUI rendering and the original web app's worker/comlink messaging are excluded, and the original runs on Bun's JavaScriptCore JIT without browser overhead. Treat them as a comparison of the current conversion kernels, not end-to-end app latency. Raw samples, environment metadata, output sizes and SHA-256 hashes are in [`benchmarks/results/2026-12-20-windows-x64.json`](benchmarks/results/2026-12-20-windows-x64.json); methodology and reproduction steps are in [`benchmarks/README.md`](benchmarks/README.md).
+
 ## Architecture
 
 ```text
 convert/
 ├── convert-core/   Core library: format catalog, settings and options, MIME normalization,
-│                   format detection, traversal graph, priority queue, 9 handlers, LZH codec
+│                   format detection, traversal graph, priority queue, 9 handlers, LZH codec,
+│                   benchmark handler example
 ├── convert-cli/    convert-rs: handler registry, format resolver, conversion engine,
 │                   text/JSON output, integration tests
 ├── convert-gui/    Native desktop app (egui/eframe 0.38 + rfd 0.18): hand-painted UI,
 │                   format catalog and ranking, worker pipeline, embedded Inter fonts
 ├── settings-rs/    Verification crate for the original Settings.ts semantics with recorded
 │                   cases (separate excluded crate, not part of the default workspace tests)
+├── benchmarks/     Handler benchmark harness, methodology and recorded results
 ├── scripts/        Release packaging (package-release.ps1) and porting-time data generators
 ├── docs/           README assets and application screenshots
-├── DECISIONS.md    Architecture decision records (ADR-001..ADR-019)
+├── DECISIONS.md    Architecture decision records (ADR-001..ADR-020)
 ├── HANDOFF.md      Status, verification evidence, next steps and gotchas
 ├── MAP.md          Source-to-Rust mapping per module
 └── GLOSSARY.md     Glossary of original and Rust names
@@ -167,8 +193,8 @@ convert/
 Requires a recent stable [Rust toolchain](https://rustup.rs/) with Rust 2024 edition support and a Windows x64 environment.
 
 ```powershell
-git clone https://github.com/pepitopro123123/convert.git
-cd convert
+git clone https://github.com/pepitopro123123/convert-rs.git
+cd convert-rs
 cargo build --release --workspace
 cargo test --workspace --no-fail-fast
 ```
@@ -201,7 +227,7 @@ SHA256SUMS.txt
 
 ## Testing & verification
 
-The workspace test suite has **90 tests** and passes from the clean Rust-only tree:
+The workspace test suite has **91 tests** and passes from the clean Rust-only tree:
 
 ```powershell
 cargo test --workspace --no-fail-fast
@@ -218,8 +244,8 @@ cargo test --workspace --no-fail-fast
 | `bson` | 2 | 210 oracle cases and malformed-input checks |
 | `toon` | 3 | 605 oracle cases, malformed input and MIME errors |
 | Traversal graph | 11 | Search cost and candidate ordering |
-| `convert-gui` unit | 14 | Catalog counts, detection, search, ranking, job pipeline |
-| **Total** | **90** | |
+| `convert-gui` unit | 15 | Catalog counts, detection, search, ranking, job pipeline, orange brand icon |
+| **Total** | **91** | |
 
 Fixtures under `convert-core/tests/fixtures/` were generated from the original TypeScript oracles and kept as read-only evidence. The separate `settings-rs` crate records its own 503-case verification gate.
 
@@ -235,18 +261,29 @@ Fixtures under `convert-core/tests/fixtures/` were generated from the original T
 | Document | What it covers |
 | :-- | :-- |
 | [`HANDOFF.md`](HANDOFF.md) | Current port status, verified behavior, next steps and gotchas |
-| [`DECISIONS.md`](DECISIONS.md) | Architecture decision records (ADR-001..ADR-019) |
+| [`DECISIONS.md`](DECISIONS.md) | Architecture decision records (ADR-001..ADR-020) |
 | [`MAP.md`](MAP.md) | Mapping from original TypeScript modules to Rust crates and tests |
 | [`GLOSSARY.md`](GLOSSARY.md) | Original and Rust terminology |
+| [`benchmarks/README.md`](benchmarks/README.md) | Handler benchmark methodology, recorded environment and reproduction steps |
 
 ## Contributing
 
-Issues and pull requests are welcome in this fork:
+Issues and pull requests are welcome in this repository:
 
-- **Bugs and questions:** open an [issue](https://github.com/pepitopro123123/convert/issues) with what you ran, what you expected and what happened, including the input format, target format and any error text.
-- **Pull requests:** fork the repository, branch from `master`, and open a PR against `pepitopro123123/convert:master` with a short description of the change and how you tested it. For larger changes, please open an issue first.
+- **Bugs and questions:** open an [issue](https://github.com/pepitopro123123/convert-rs/issues) with what you ran, what you expected and what happened, including the input format, target format and any error text.
+- **Pull requests:** fork the repository, branch from `master`, and open a PR against `pepitopro123123/convert-rs:master` with a short description of the change and how you tested it. For larger changes, please open an issue first.
 
-This fork is focused on the native Rust port. If you want to contribute a handler to the original web app, please do that upstream at [p2r3/convert](https://github.com/p2r3/convert).
+This repository is focused on the native Rust port. If you want to contribute a handler to the original web app, please do that upstream at [p2r3/convert](https://github.com/p2r3/convert).
+
+## Star History
+
+<a href="https://www.star-history.com/#pepitopro123123/convert-rs&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=pepitopro123123/convert-rs&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=pepitopro123123/convert-rs&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=pepitopro123123/convert-rs&type=Date" />
+  </picture>
+</a>
 
 ## Credits & license
 
