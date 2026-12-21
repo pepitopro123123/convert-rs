@@ -6,17 +6,16 @@ TypeScript handlers from [`p2r3/convert`](https://github.com/p2r3/convert).
 ## Recorded run
 
 The committed run is
-[`results/2026-12-20-windows-x64.json`](results/2026-12-20-windows-x64.json), recorded on
+[`results/2026-12-21-windows-x64.json`](results/2026-12-21-windows-x64.json), recorded on
 Windows 11 x64 (AMD Ryzen 7 5700X, 16 logical cores, 15.9 GiB RAM) with Bun 1.5.0 and
 rustc 1.100.0, against upstream `p2r3/convert` commit
 `15462552c4728f86f3044abd51c1ef4f191ef78f` and ConvertRS commit
-`bba5318b757764f78cd2d2a7f54577ed53d2678d`.
+`eab343e3c986007632274e02548039168eaf3e14`.
 
-ConvertRS was faster in 3 of 11 scenarios (Text -> Rust source 4.61x, UTF-8 -> UTF-16 LE
-3.55x, TOON -> JSON 1.29x) and slower in 8. All 11 scenario outputs were byte-identical
-between the two engines. The full table and interpretation are in the repository
-[`README.md`](../README.md#benchmarks); the JSON keeps raw samples, medians, output sizes and
-SHA-256 hashes.
+ConvertRS was faster in all 11 scenarios (from 1.05x on ICO -> CUR to 5.66x on Text ->
+Rust source). All 11 scenario outputs were byte-identical between the two engines. The
+full table and interpretation are in the repository [`README.md`](../README.md#benchmarks);
+the JSON keeps raw samples, medians, output sizes and SHA-256 hashes.
 
 ## Methodology
 
@@ -68,7 +67,7 @@ checkout.
 git clone https://github.com/p2r3/convert ..\upstream-convert
 cargo build --release -p convert-core --example bench_handler
 bun benchmarks/run_benchmarks.ts --upstream ..\upstream-convert `
-  --json benchmarks\results\2026-12-20-windows-x64.json
+  --json benchmarks\results\2026-12-21-windows-x64.json
 ```
 
 Useful options:
@@ -81,6 +80,6 @@ Useful options:
   `target\release\examples\bench_handler.exe`.
 
 The recorded run is in
-[`results/2026-12-20-windows-x64.json`](results/2026-12-20-windows-x64.json). It includes
+[`results/2026-12-21-windows-x64.json`](results/2026-12-21-windows-x64.json). It includes
 the machine/toolchain environment, raw per-iteration samples, medians, output sizes and
 SHA-256 hashes.

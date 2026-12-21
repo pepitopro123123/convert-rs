@@ -40,6 +40,7 @@ Benchmarks (2026-12-20, branch `feat/convert-rs-branding`, commit `bba5318`): ad
 in-process on identical deterministic inputs (Rust release example vs upstream TypeScript
 under Bun 1.5.0, upstream commit `1546255`; 3 warmups, 15 reps, SHA-256 byte-identical
 outputs required). Recorded run in `benchmarks/results/2026-12-20-windows-x64.json`
+(superseded by the 2026-12-21 run below)
 (Windows 11 x64, Ryzen 7 5700X, rustc 1.100.0, Bun 1.5.0): 11/11 outputs identical;
 ConvertRS faster in 3/11 (Text -> Rust source 4.61x, UTF-8 -> UTF-16 LE 3.55x, TOON -> JSON
 1.29x) and slower in 8/11 (notably PNG -> HTML embed 0.10x, ICO -> CUR 0.15x, EXE -> batch
@@ -48,6 +49,14 @@ README "Benchmarks" for the full table and caveats (handler-only, excludes start
 upstream runs on Bun's JIT without browser/worker overhead). No production code changed;
 `cargo fmt --all -- --check` exit 0; `cargo test --workspace --no-fail-fast` exit 0 (91
 tests); quick benchmark smoke and final detached run exit 0. Not pushed.
+
+Hotpath optimization (2026-12-21, PR #2 merged at `eab343e`): optimized the TOON, BSON,
+Minecraft `.lang`, HTML embed, EXE-to-BAT and CUR/ANI handlers with streaming fast paths,
+SIMD base64 and `mimalloc`. New recorded run in
+`benchmarks/results/2026-12-21-windows-x64.json` (same machine/toolchain): 11/11 outputs
+byte-identical; ConvertRS is now faster in all 11 scenarios (1.05x ICO -> CUR up to 5.66x
+Text -> Rust source). README "Benchmarks" and `benchmarks/README.md` were updated to the new
+run.
 
 ## Status
 
