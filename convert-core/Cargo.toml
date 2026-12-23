@@ -18,7 +18,7 @@ indexmap = { version = "2", features = ["serde"] }
 mimalloc = { version = "0.1", default-features = false }
 ogg = "0.9.2"
 oxideav-core = "0.1"
-oxideav-wma = "0.0.6"
+oxideav-wma = { path = "../vendor/oxideav-wma" }
 png = "0.18"
 regress = "0.12"
 rusty_aac = "2.3.1"

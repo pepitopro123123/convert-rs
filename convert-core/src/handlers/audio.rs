@@ -541,12 +541,173 @@ fn quantize_s16le_bytes(samples: &[f32]) -> Vec<u8> {
 // Decoding
 // ---------------------------------------------------------------------------
 
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+#[allow(unsafe_code)]
+unsafe fn decode_wav_pcm16_avx2(data: &[u8], count: usize, out: &mut Vec<f32>) {
+    use std::arch::x86_64::*;
+    out.clear();
+    debug_assert!(out.capacity() >= count);
+    debug_assert!(data.len() >= count * 2);
+    let dst = out.as_mut_ptr();
+    let scale = _mm256_set1_ps(1.0 / 32768.0);
+    // SAFETY: caller guarantees AVX2 and sizes; multiplication by
+    // 2^-15 is exact and equals the scalar division bit-for-bit.
+    unsafe {
+        let src = data.as_ptr() as *const i16;
+        let mut i = 0usize;
+        while i + 16 <= count {
+            let a = _mm_loadu_si128(src.add(i) as *const __m128i);
+            let b = _mm_loadu_si128(src.add(i + 8) as *const __m128i);
+            let fa = _mm256_mul_ps(
+                _mm256_cvtepi32_ps(_mm256_cvtepi16_epi32(a)),
+                scale,
+            );
+            let fb = _mm256_mul_ps(
+                _mm256_cvtepi32_ps(_mm256_cvtepi16_epi32(b)),
+                scale,
+            );
+            _mm256_storeu_ps(dst.add(i), fa);
+            _mm256_storeu_ps(dst.add(i + 8), fb);
+            i += 16;
+        }
+        while i + 8 <= count {
+            let a = _mm_loadu_si128(src.add(i) as *const __m128i);
+            let fa = _mm256_mul_ps(
+                _mm256_cvtepi32_ps(_mm256_cvtepi16_epi32(a)),
+                scale,
+            );
+            _mm256_storeu_ps(dst.add(i), fa);
+            i += 8;
+        }
+        while i < count {
+            let sample = i16::from_le_bytes([data[2 * i], data[2 * i + 1]]);
+            *dst.add(i) = sample as f32 / 32768.0;
+            i += 1;
+        }
+    }
+    // SAFETY: the loop above initialised exactly `count` elements.
+    unsafe {
+        out.set_len(count);
+    }
+}
+
 fn decode_bytes(bytes: &[u8], input_id: &str) -> Result<DecodedAudio, String> {
     if input_id == "wma" {
         return decode_wma(bytes);
     }
+    if input_id == "wav" {
+        if let Some(decoded) = decode_wav_pcm16_fast(bytes) {
+            return Ok(decoded);
+        }
+    }
     let extension = if input_id == "m4b" { "m4a" } else { input_id };
     decode_symphonia(bytes, extension)
+}
+
+/// Fast path for canonical 16-bit PCM WAV: parse the RIFF header
+/// directly and convert little-endian `i16` samples to `f32` the same
+/// way Symphonia does (`sample as f32 / 32768.0`). Anything unusual
+/// (other sample formats, malformed/truncated chunks, unusual layout)
+/// returns `None` and falls back to the Symphonia decoder so error
+/// messages and edge-case handling stay identical.
+fn decode_wav_pcm16_fast(bytes: &[u8]) -> Option<DecodedAudio> {
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return None;
+    }
+    let riff_len = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+    if riff_len < 4 {
+        return None;
+    }
+    let riff_end = (u64::from(riff_len) + 8).min(bytes.len() as u64) as usize;
+    let mut pos = 12usize;
+    let mut format: Option<(u16, u32, u16)> = None;
+    while pos.checked_add(8)? <= riff_end {
+        let id = &bytes[pos..pos + 4];
+        let size = u32::from_le_bytes([
+            bytes[pos + 4],
+            bytes[pos + 5],
+            bytes[pos + 6],
+            bytes[pos + 7],
+        ]) as usize;
+        let body_start = pos + 8;
+        let body_end = body_start.checked_add(size)?;
+        if body_end > bytes.len() {
+            return None;
+        }
+        if id == b"fmt " {
+            if size < 16 || format.is_some() {
+                return None;
+            }
+            let tag = u16::from_le_bytes([bytes[body_start], bytes[body_start + 1]]);
+            let channels = u16::from_le_bytes([bytes[body_start + 2], bytes[body_start + 3]]);
+            let rate = u32::from_le_bytes([
+                bytes[body_start + 4],
+                bytes[body_start + 5],
+                bytes[body_start + 6],
+                bytes[body_start + 7],
+            ]);
+            let byte_rate = u32::from_le_bytes([
+                bytes[body_start + 8],
+                bytes[body_start + 9],
+                bytes[body_start + 10],
+                bytes[body_start + 11],
+            ]);
+            let block_align =
+                u16::from_le_bytes([bytes[body_start + 12], bytes[body_start + 13]]);
+            let bits = u16::from_le_bytes([bytes[body_start + 14], bytes[body_start + 15]]);
+            let expected_align = channels.checked_mul(2)?;
+            let expected_rate = rate.checked_mul(u32::from(expected_align))?;
+            if tag != 1
+                || bits != 16
+                || channels == 0
+                || channels > MAX_CHANNELS as u16
+                || rate == 0
+                || block_align != expected_align
+                || byte_rate != expected_rate
+            {
+                return None;
+            }
+            format = Some((channels, rate, block_align));
+        } else if id == b"data" {
+            let (channels, rate, block_align) = format?;
+            let frame_bytes = usize::from(block_align);
+            if size == 0 || size % frame_bytes != 0 || body_end != bytes.len() {
+                return None;
+            }
+            let data = &bytes[body_start..body_end];
+            let count = size / 2;
+            #[cfg(target_arch = "x86_64")]
+            if count >= 8 && std::is_x86_feature_detected!("avx2") {
+                let mut samples: Vec<f32> = Vec::with_capacity(count);
+                // SAFETY: AVX2 checked above; `data` holds `count` i16
+                // little-endian values and `samples` has that capacity.
+                unsafe {
+                    decode_wav_pcm16_avx2(data, count, &mut samples);
+                }
+                return Some(DecodedAudio {
+                    sample_rate: rate,
+                    channels: usize::from(channels),
+                    samples,
+                });
+            }
+            let mut samples: Vec<f32> = Vec::with_capacity(count);
+            for chunk in data.chunks_exact(2) {
+                let sample = i16::from_le_bytes([chunk[0], chunk[1]]);
+                samples.push(sample as f32 / 32768.0);
+            }
+            return Some(DecodedAudio {
+                sample_rate: rate,
+                channels: usize::from(channels),
+                samples,
+            });
+        } else {
+            pos = body_end + (size & 1);
+            continue;
+        }
+        pos = body_end + (size & 1);
+    }
+    None
 }
 
 fn decode_symphonia(bytes: &[u8], extension: &str) -> Result<DecodedAudio, String> {
@@ -1063,49 +1224,13 @@ fn parse_asf(bytes: &[u8]) -> Result<WmaStream, String> {
     Ok(audio)
 }
 
-fn drain_wma_frames(
-    decoder: &mut oxideav_wma::WmaDecoder,
-    channels: usize,
-    samples: &mut Vec<f32>,
-) -> Result<(), String> {
-    use oxideav_core::Decoder as _;
-
-    loop {
-        match decoder.receive_frame() {
-            Ok(oxideav_core::Frame::Audio(audio)) => {
-                if audio.samples == 0 {
-                    continue;
-                }
-                let Some(plane) = audio.data.first() else {
-                    return Err("decoded WMA frame has no data".to_string());
-                };
-                let needed = (audio.samples as usize)
-                    .checked_mul(channels)
-                    .ok_or_else(|| "decoded WMA frame is too large".to_string())?;
-                let byte_len = needed
-                    .checked_mul(4)
-                    .ok_or_else(|| "decoded WMA frame is too large".to_string())?;
-                if plane.len() < byte_len {
-                    return Err("decoded WMA frame is too short".to_string());
-                }
-                for chunk in plane[..byte_len].chunks_exact(4) {
-                    let sample = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-                    samples.push(if sample.is_finite() { sample } else { 0.0 });
-                }
-            }
-            Ok(_) => continue,
-            Err(error) if error.is_starved() => break,
-            Err(error) => return Err(error.to_string()),
-        }
-    }
-    Ok(())
-}
-
 fn decode_wma(bytes: &[u8]) -> Result<DecodedAudio, String> {
     use oxideav_core::Decoder as _;
-
+    let conv_prof = std::env::var_os("CONV_PROF").is_some();
+    let t0 = std::time::Instant::now();
     let stream = parse_asf(bytes)?;
     let channels = stream.channels as usize;
+    let t_parse = t0.elapsed();
     let mut params =
         oxideav_core::CodecParameters::audio(oxideav_core::CodecId::new(if stream.tag == 0x0160 {
             "wma1"
@@ -1121,17 +1246,35 @@ fn decode_wma(bytes: &[u8]) -> Result<DecodedAudio, String> {
     let mut decoder =
         oxideav_wma::WmaDecoder::from_params(&params).map_err(|error| error.to_string())?;
     let mut samples: Vec<f32> = Vec::new();
+    {
+        let per_sec = u64::from(stream.avg_bytes_per_sec.max(1));
+        let estimate = (bytes.len() as u64)
+            .saturating_mul(u64::from(stream.sample_rate))
+            .saturating_mul(u64::from(stream.channels))
+            / per_sec;
+        let estimate = usize::try_from(estimate).unwrap_or(usize::MAX).min(1 << 29);
+        samples.reserve(estimate.saturating_add(4096));
+    }
     let time_base = oxideav_core::TimeBase::new(1, i64::from(stream.sample_rate));
-
-    for payload in &stream.payloads {
-        let packet = oxideav_core::Packet::new(0, time_base, payload.clone());
+    let t1 = std::time::Instant::now();
+    for payload in stream.payloads {
+        let packet = oxideav_core::Packet::new(0, time_base, payload);
         decoder
             .send_packet(&packet)
             .map_err(|error| error.to_string())?;
-        drain_wma_frames(&mut decoder, channels, &mut samples)?;
     }
-    decoder.flush().map_err(|error| error.to_string())?;
-    drain_wma_frames(&mut decoder, channels, &mut samples)?;
+    let t_send = t1.elapsed();
+    let t2 = std::time::Instant::now();
+    decoder
+        .flush_into_samples(&mut samples)
+        .map_err(|error| error.to_string())?;
+    let t_flush = t2.elapsed();
+    if conv_prof {
+        eprintln!(
+            "dec_wma: parse={:?} send={:?} flush={:?}",
+            t_parse, t_send, t_flush
+        );
+    }
 
     if samples.is_empty() {
         return Err("no audio data decoded".to_string());
@@ -1153,6 +1296,7 @@ fn decode_wma(bytes: &[u8]) -> Result<DecodedAudio, String> {
         for sample in &mut samples {
             *sample *= gain;
         }
+        sanitize(&mut samples);
     }
 
     Ok(DecodedAudio {
@@ -1166,14 +1310,62 @@ fn decode_wma(bytes: &[u8]) -> Result<DecodedAudio, String> {
 // Encoding
 // ---------------------------------------------------------------------------
 
+/// Quantise `samples` into little-endian signed 16-bit PCM at `dst`,
+/// exactly matching `(sample * 32768.0).round().clamp(-32768.0, 32767.0) as i16`
+/// (`round` = nearest, half away from zero; NaN converts to 0), AVX2.
+/// Returns the number of leading samples written (a multiple of 16);
+/// the caller handles the remainder scalar.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+#[allow(unsafe_code)]
+unsafe fn quantize_s16_avx2(samples: &[f32], dst: &mut [u8]) -> usize {
+    use std::arch::x86_64::*;
+    let n = samples.len();
+    let mut i = 0usize;
+    let scale = _mm256_set1_ps(32768.0);
+    let half = _mm256_set1_ps(0.5);
+    let minv = _mm256_set1_ps(-32768.0);
+    let maxv = _mm256_set1_ps(32767.0);
+    let sign = _mm256_set1_ps(-0.0);
+    let zero = _mm256_setzero_ps();
+    // SAFETY: AVX2 availability is checked by the caller; the loop
+    // stays within `samples` (16 f32 per step) and `dst` (32 bytes).
+    unsafe {
+        while i + 16 <= n {
+            let v0 = _mm256_mul_ps(_mm256_loadu_ps(samples.as_ptr().add(i)), scale);
+            let v1 = _mm256_mul_ps(_mm256_loadu_ps(samples.as_ptr().add(i + 8)), scale);
+            // round half away from zero = sign(x) * floor(|x| + 0.5)
+            let a0 = _mm256_andnot_ps(sign, v0);
+            let a1 = _mm256_andnot_ps(sign, v1);
+            let f0 = _mm256_floor_ps(_mm256_add_ps(a0, half));
+            let f1 = _mm256_floor_ps(_mm256_add_ps(a1, half));
+            let r0 = _mm256_or_ps(f0, _mm256_and_ps(v0, sign));
+            let r1 = _mm256_or_ps(f1, _mm256_and_ps(v1, sign));
+            let c0 = _mm256_min_ps(_mm256_max_ps(r0, minv), maxv);
+            let c1 = _mm256_min_ps(_mm256_max_ps(r1, minv), maxv);
+            // NaN samples convert to 0 (`as i16` of NaN).
+            let nan0 = _mm256_cmp_ps(v0, v0, _CMP_UNORD_Q);
+            let nan1 = _mm256_cmp_ps(v1, v1, _CMP_UNORD_Q);
+            let c0 = _mm256_blendv_ps(c0, zero, nan0);
+            let c1 = _mm256_blendv_ps(c1, zero, nan1);
+            let q0 = _mm256_cvttps_epi32(c0);
+            let q1 = _mm256_cvttps_epi32(c1);
+            let packed = _mm256_packs_epi32(q0, q1);
+            let ordered = _mm256_permute4x64_epi64(packed, 0xD8);
+            _mm256_storeu_si256(dst.as_mut_ptr().add(i * 2) as *mut __m256i, ordered);
+            i += 16;
+        }
+    }
+    i
+}
+
 fn encode_wav(
     samples: &[f32],
     rate: u32,
     channels: u16,
     _bitrate_kbps: u32,
 ) -> Result<Vec<u8>, String> {
-    let quantized = quantize(samples);
-    let data_len = quantized
+    let data_len = samples
         .len()
         .checked_mul(2)
         .ok_or_else(|| "WAV data is too large".to_string())?;
@@ -1202,8 +1394,22 @@ fn encode_wav(
     out.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
     out.extend_from_slice(b"data");
     out.extend_from_slice(&data_len_u32.to_le_bytes());
-    for sample in quantized {
-        out.extend_from_slice(&sample.to_le_bytes());
+    let base = out.len();
+    out.resize(base + data_len, 0);
+    let dst = &mut out[base..];
+    let mut done = 0usize;
+    #[cfg(target_arch = "x86_64")]
+    {
+        if samples.len() >= 16 && std::is_x86_feature_detected!("avx2") {
+            done = unsafe { quantize_s16_avx2(samples, dst) };
+        }
+    }
+    for (slot, &sample) in dst[done * 2..]
+        .chunks_exact_mut(2)
+        .zip(samples[done..].iter())
+    {
+        let quantized = (sample * 32768.0).round().clamp(-32768.0, 32767.0) as i16;
+        slot.copy_from_slice(&quantized.to_le_bytes());
     }
     Ok(out)
 }
@@ -1444,8 +1650,11 @@ fn encode_wma(
     params.tag = Some(oxideav_core::CodecTag::wave_format(0x0161));
     params.extradata = Vec::new();
 
+    let conv_prof = std::env::var_os("CONV_PROF").is_some();
+    let t0 = std::time::Instant::now();
     let mut encoder =
         oxideav_wma::WmaEncoder::from_params(&params).map_err(|error| error.to_string())?;
+    let t_setup = t0.elapsed();
     let block_align = usize::from(encoder.block_align());
     if block_align == 0 || block_align > usize::from(u16::MAX) {
         return Err("WMA encoder produced an invalid block alignment".to_string());
@@ -1453,12 +1662,13 @@ fn encode_wma(
     let channels_usize = usize::from(channels);
     let total_frames = samples.len() / channels_usize;
     let mut position = 0usize;
+    let t1 = std::time::Instant::now();
     while position < total_frames {
-        let count = (total_frames - position).min(4096);
+        let count = (total_frames - position).min(65_536);
         let chunk = &samples[position * channels_usize..(position + count) * channels_usize];
-        let mut data = Vec::with_capacity(chunk.len() * 4);
-        for &sample in chunk {
-            data.extend_from_slice(&sample.to_le_bytes());
+        let mut data = vec![0u8; chunk.len() * 4];
+        for (slot, &sample) in data.chunks_exact_mut(4).zip(chunk.iter()) {
+            slot.copy_from_slice(&sample.to_le_bytes());
         }
         let frame = oxideav_core::Frame::Audio(oxideav_core::AudioFrame {
             samples: count as u32,
@@ -1471,15 +1681,19 @@ fn encode_wma(
         position += count;
     }
 
+    let t_send = t1.elapsed();
     // Capture the encoder's WAVEFORMATEXTENSIBLE before flushing completes the stream.
     let output_params = encoder.output_params().clone();
+    let t2 = std::time::Instant::now();
     encoder.flush().map_err(|error| error.to_string())?;
+    let t_flush = t2.elapsed();
 
     let extradata = &output_params.extradata;
     if extradata.len() != 10 || extradata[4..6] != [0x0f, 0x00] {
         return Err("WMA encoder produced unexpected codec configuration".to_string());
     }
 
+    let t3 = std::time::Instant::now();
     let mut payloads: Vec<Vec<u8>> = Vec::new();
     loop {
         match encoder.receive_packet() {
@@ -1496,9 +1710,11 @@ fn encode_wma(
             Err(error) => return Err(error.to_string()),
         }
     }
+    let t_recv = t3.elapsed();
     if payloads.is_empty() {
         return Err("WMA encoder produced no output".to_string());
     }
+    let t4 = std::time::Instant::now();
 
     // --- ASF muxing -------------------------------------------------------
     let block_align_u32 = block_align as u32;
@@ -1636,6 +1852,17 @@ fn encode_wma(
         }
         out.extend_from_slice(&packet);
     }
+    if conv_prof {
+        eprintln!(
+            "enc_wma: setup={:?} send={:?} flush={:?} recv={:?} mux={:?} total={:?}",
+            t_setup,
+            t_send,
+            t_flush,
+            t_recv,
+            t4.elapsed(),
+            t0.elapsed()
+        );
+    }
     Ok(out)
 }
 
@@ -1666,8 +1893,11 @@ fn convert_bytes(
     codec: OutputCodec,
     settings: &AudioSettings,
 ) -> Result<Vec<u8>, ConvertError> {
+    let conv_prof = std::env::var_os("CONV_PROF").is_some();
+    let t0 = std::time::Instant::now();
     let decoded = decode_bytes(bytes, input_id)
         .map_err(|error| ConvertError::general(format!("Failed to decode audio: {error}")))?;
+    let t_dec = t0.elapsed();
     if decoded.sample_rate == 0 || decoded.channels == 0 || decoded.channels > MAX_CHANNELS as usize
     {
         return Err(ConvertError::general(format!(
@@ -1678,15 +1908,13 @@ fn convert_bytes(
 
     let src_rate = decoded.sample_rate;
     let src_channels = decoded.channels;
-    let mut source_samples = decoded.samples;
-    sanitize(&mut source_samples);
+    // Every decoder returns finite samples (non-finite values are zeroed).
+    let mut output_samples = decoded.samples;
 
     let dst_channels = match settings.channels {
         Some(channels) => channels as usize,
         None => (src_channels as u32).clamp(1, codec.max_channels()) as usize,
     };
-    let mixed = mix_channels(&source_samples, src_channels, dst_channels);
-
     let dst_rate = match settings.sample_rate {
         Some(rate) => rate,
         None => match codec.allowed_rates() {
@@ -1694,8 +1922,19 @@ fn convert_bytes(
             None => src_rate,
         },
     };
-    let mut output_samples = resample(&mixed, src_rate, dst_rate, dst_channels);
-    sanitize(&mut output_samples);
+
+    let mut transformed = false;
+    if src_channels != dst_channels {
+        output_samples = mix_channels(&output_samples, src_channels, dst_channels);
+        transformed = true;
+    }
+    if src_rate != dst_rate {
+        output_samples = resample(&output_samples, src_rate, dst_rate, dst_channels);
+        transformed = true;
+    }
+    if transformed {
+        sanitize(&mut output_samples);
+    }
     if output_samples.is_empty() {
         return Err(ConvertError::general(
             "Failed to encode audio: no audio samples",
@@ -1704,6 +1943,16 @@ fn convert_bytes(
 
     let channels = u16::try_from(dst_channels)
         .map_err(|_| ConvertError::general("Failed to encode audio: too many channels"))?;
-    encode_audio(&output_samples, dst_rate, channels, codec, settings)
-        .map_err(|error| ConvertError::general(format!("Failed to encode audio: {error}")))
+    let t1 = std::time::Instant::now();
+    let out = encode_audio(&output_samples, dst_rate, channels, codec, settings)
+        .map_err(|error| ConvertError::general(format!("Failed to encode audio: {error}")))?;
+    if conv_prof {
+        eprintln!(
+            "conv: dec={:?} enc={:?} total={:?}",
+            t_dec,
+            t1.elapsed(),
+            t0.elapsed()
+        );
+    }
+    Ok(out)
 }

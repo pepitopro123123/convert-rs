@@ -1,1 +1,3 @@
 /target/
+/vendor/oxideav-wma/target/
+/vendor/oxideav-wma/Cargo.lock

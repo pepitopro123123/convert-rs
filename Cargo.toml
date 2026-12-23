@@ -1,4 +1,4 @@
 ﻿[workspace]
 resolver = "2"
 members = ["convert-core", "convert-cli", "convert-gui"]
-exclude = ["settings-rs"]
+exclude = ["settings-rs", "vendor/oxideav-wma"]
