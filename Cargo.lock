@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "convert-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "convert-core",
  "indexmap",
@@ -602,7 +602,7 @@ dependencies = [
 
 [[package]]
 name = "convert-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64-simd",
  "chrono",
@@ -627,7 +627,7 @@ dependencies = [
 
 [[package]]
 name = "convert-gui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "convert-cli",
  "convert-core",
