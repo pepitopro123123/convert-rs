@@ -128,6 +128,50 @@ file!". Work log:
 Committed as `c9f3a9d` on `feat/audio-m4a`; pushed and PR #6 opened:
 `https://github.com/pepitopro123123/convert-rs/pull/6` (no release created).
 
+## v0.3.0 release (2026-12-22, PR #6 merged)
+
+PR #6 (`feat/audio-m4a`, ADR-021) merged into `master` at `69fe404`; local `master` pulled.
+Bumped workspace version 0.2.0 -> 0.3.0 (`Cargo.lock`, `convert-cli/Cargo.toml`,
+`convert-core/Cargo.toml`, `convert-gui/Cargo.toml`; commit `5553926` "Bump version to
+0.3.0") and refreshed `docs/screenshots/formats.png` (116,764 B, 1280x900, client crop
+8,31,1280x900 from `audio-work\shots-030\raw.png`; shows ConvertRS, `.TOON -> 35 output
+formats`, 35 format cards including MP3/WAV/M4A/OGG/FLAC/WMA; commit `7df0c2d`). Annotated
+tag `v0.3.0` (`7fa0583225dae30bac3bbd74bb46dc9318376349` -> `7df0c2d`); `master` + tag pushed
+to `https://github.com/pepitopro123123/convert-rs`. Release build `cargo build --release
+--workspace` (18.17s, detached `rel-build-030.log`) installed to `.local\bin`:
+`convert-rs.exe` 7,303,680 B SHA-256
+`bc1548a84e7efe919f929b48611016746caad7d2804723674b688302245849cf` (`--version` =
+`convert-rs 0.3.0`), `convert-gui.exe` 16,883,712 B SHA-256
+`727e36da2c8e56152ecc38113740ecf75e4b8470d2be0e5140640f9eaac4a37b` and `convert-gui.ico`
+34,810 B SHA-256 `83c23a4748770bacb7defe3ab37974f7346eeb52a672f2edb68684448b92e496`.
+Workspace tests on 0.3.0: 117 passed, 0 failed (`ws-test-030.log`). CLI smoke (0.3.0
+binary): WAV -> FLAC 19,573 B, WAV -> M4A with `audioBitrate=96 sampleRate=48000 channels=2`
+19,325 B (ffprobe: aac 48000 Hz 2ch), WAV -> WMA 18,266 B (wmav2 44100 Hz mono), all valid.
+GUI release smoke: WAV -> FLAC via format search wrote `tone.flac` 19,573 B (flac 44.1 kHz
+mono 1.5 s), screenshot `audio-work\gui-smoke-030\gui-converted.png`.
+
+Assets written by `scripts\package-release.ps1 -Version 0.3.0 -SkipBuild` to
+`target\release-assets\v0.3.0\`: `convert-gui.exe`, `convert-rs.exe`, `convert-gui.ico`,
+`convert-v0.3.0-windows-x64.zip` + alias `convert-windows-x64.zip` (10,214,328 B, SHA-256
+`c0da16dc35759d3b39f9bdcb28204791a2c27f23c5113b66a6533c385be21e5b`),
+`convert-v0.3.0-sources.zip` (2,487,222 B, SHA-256
+`4294363e04997b54cd5a005af39966f298e3b7f6e20f6e54653b76cbf93d4a80`) and `SHA256SUMS.txt`
+(525 B). ZIP contents verified: bundle has the 5 expected files under `convert-v0.3.0/`;
+sources zip has 163 entries including `audio.rs`, `docs/screenshots/formats.png`, the 0.3.0
+crate manifests and no upstream web files.
+
+Release published 2026-12-23T00:25:08Z:
+`https://github.com/pepitopro123123/convert-rs/releases/tag/v0.3.0` (id `493789886`), title
+"Convert to it! Rust Port v0.3.0", body empty (0 chars, public-release rule, ADR-019).
+Uploaded 7 assets: `convert-gui.exe` (id 924768894), `convert-gui.ico` (924769560),
+`convert-rs.exe` (924769870), `convert-v0.3.0-sources.zip` (924770188),
+`convert-v0.3.0-windows-x64.zip` (924770622), `convert-windows-x64.zip` (924771118),
+`SHA256SUMS.txt` (924771306). Post-publish verification: API `releases/latest` -> id
+`493789886`, tag `v0.3.0`, bodyLen 0, 7 uploaded assets; all assets re-downloaded from
+`releases/download/v0.3.0/` into `audio-work\release-verify-030\` and every SHA-256 matches
+`SHA256SUMS.txt`; `v0.1.0` (id `490604287`, bodyLen 0) and `v0.2.0` (id `492025214`, bodyLen
+609) unchanged.
+
 ## Status
 
 Wave 1 (browser-free core of `p2r3/convert`) is **ported and green**. Wave 2 has **ten pure
@@ -321,7 +365,8 @@ target combo, overwrite checkbox, results card with "Abrir").
 - ADR-021 (2026-12-22): native pure-Rust `audio` handler (M4A, M4B input-only, MP3, WAV,
   FLAC, OGG, WMA) with shared `audioBitrate`/`sampleRate`/`channels` options; codecs,
   processing, WMA v1 gain workaround, AAC stereo-only decode limitation and test counts
-  detailed in the "Native audio handler" section above and in `DECISIONS.md`.
+  detailed in the "Native audio handler" section above and in `DECISIONS.md`. Merged via
+  PR #6 (`69fe404`) and shipped in `v0.3.0` (release `493789886`, empty body).
 - ADR-001/002: Cargo workspace at the repository root with `convert-core`; Preact UI, worker glue and
   `Converter.ts` out of scope until core complete. No Electron.
 - ADR-018 (2026-12-21): repository is a Rust-only port. Upstream web app source, assets, build
@@ -329,12 +374,12 @@ target combo, overwrite checkbox, results card with "Abrir").
   repository root; `README.md` and `LICENSE` stay at the root. No Rust source or test referenced
   files outside the old `rust/` tree.
 - ADR-019 (2026-12-21): release publishing aligned with the reference Rust repos: SemVer tag
-  `vX.Y.Z` and clean release title, originally body kept empty per the user's public-release rule
-  (v0.1.0 stays empty); for `v0.2.0` the user asked to publish the changelog in the release body,
-  so it lists the added features without hashes or internal details. Versioned portable bundle +
-  stable alias, Rust-only sources archive from the tag, and `SHA256SUMS.txt`. Release `490534926`
-  renamed in place from `rust-port-v0.1.0` to `v0.1.0`; `scripts/package-release.ps1` reproduces
-  the asset set.
+  `vX.Y.Z` and clean release title, body kept empty per the user's public-release rule (`v0.1.0`
+  stays empty; for `v0.2.0` the user asked to publish the changelog in the release body, so it
+  lists the added features without hashes or internal details; `v0.3.0` is empty again).
+  Versioned portable bundle + stable alias, Rust-only sources archive from the tag, and
+  `SHA256SUMS.txt`. Release `490534926` renamed in place from `rust-port-v0.1.0` to `v0.1.0`;
+  `scripts/package-release.ps1` reproduces the asset set.
 - ADR-003..004: exact TS semantics for core, sync `FormatHandler` + sync `search_path` iterator,
   `detect_formats` empty-on-no-match deviation.
 - ADR-005: sync core API (`SearchPathOptions::is_cancelled` polled every 1000 iterations).

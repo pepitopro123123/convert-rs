@@ -760,7 +760,7 @@ Consequences:
 
 ## ADR-021: Native pure-Rust `audio` handler (M4A/M4B/MP3/WAV/FLAC/OGG/WMA)
 
-Status: accepted (2026-12-22), branch `feat/audio-m4a`.
+Status: accepted (2026-12-22), PR #6 merged (`69fe404`), shipped in `v0.3.0`.
 
 Context: ConvertRS had no audio conversion handler; the original web app relied on
 browser/WASM codecs. The goal is one native `audio` handler that decodes and encodes common
@@ -822,3 +822,7 @@ Consequences:
 - Multichannel AAC decoding stays unavailable until Symphonia or another decoder supports
   it; 6-channel M4A output is verified with ffmpeg.
 - WMA v1 output loudness depends on the documented post-scale workaround.
+- Shipped in `v0.3.0`: version bump `5553926`, tag `v0.3.0` -> `7df0c2d`, release id
+  `493789886` with empty body; release binaries `convert-rs.exe` 7,303,680 B (SHA-256
+  `bc1548a8...`) and `convert-gui.exe` 16,883,712 B (SHA-256 `727e36da...`), 117 workspace
+  tests green, all 7 assets re-downloaded and checksum-verified.
