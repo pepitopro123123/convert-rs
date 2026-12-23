@@ -826,3 +826,68 @@ Consequences:
   `493789886` with empty body; release binaries `convert-rs.exe` 7,303,680 B (SHA-256
   `bc1548a8...`) and `convert-gui.exe` 16,883,712 B (SHA-256 `727e36da...`), 117 workspace
   tests green, all 7 assets re-downloaded and checksum-verified.
+
+## ADR-022: Bundled optimized `oxideav-wma` and bit-exact WMA/WAV fast paths
+
+Status: accepted (2026-12-23), local commit `39714e1` on `master`; not part of the published
+`v0.3.0` binaries/assets.
+
+Context: the native `audio` handler (ADR-021) was correct but slow on WMA: the ffmpeg 9.1
+CLI benchmark had `wav->wma` 7.0366 s vs 0.2317 s and `wma->wav` 7.1412 s vs 0.0765 s, making
+the overall 10-scenario geomean 1.84x in ffmpeg's favour. Profiling showed encoder time in
+repeated candidate block preparation, trial emission and rate-control probes, and decoder
+time in inverse MLT synthesis plus per-packet byte/PCM round-trips in the handler.
+
+Decision:
+
+- Vendor a modified MIT-licensed copy of `oxideav-wma` 0.0.6 at `vendor/oxideav-wma` and use
+  it as a workspace path dependency (root workspace excludes it; nested `target/` and
+  `Cargo.lock` are git-ignored). Keep upstream `LICENSE`, `README.md` and `CHANGELOG.md`; no
+  `.git` directory is vendored. The crate remains MIT and ConvertRS remains GPL-2.0-or-later.
+  There is still no runtime ffmpeg dependency; local ffmpeg 9.1 generates fixtures and
+  cross-checks/benchmarks only.
+- Preserve bit-exact WMA output and existing reader/cursor semantics: keep IEEE operation
+  order and expressions (no FMA or reassociation). AVX2 paths are runtime-dispatched via
+  `is_x86_feature_detected!("avx2")`; the crate root keeps `#![deny(unsafe_code)]` and only
+  localized AVX2 intrinsics carry justified `#[allow(unsafe_code)]`. The rate-control
+  probe/offset invariants remain unchanged, limited trials abort only when budget decisions
+  are already determined, and winning blocks are still validated through the real
+  `write_frame` path.
+- Encoder fast paths in the vendored crate: shared geometry/channel analyses across
+  allocation candidates; parallel per-frame analysis/views and candidate evaluation with
+  deterministic election order; parallel forward MLT/FFT; AVX2 FFT/MLT stages and twiddles;
+  count-only sparse coefficient scan with early abort; gain-key probe memoisation with two
+  reusable scratch block buffers; packed position/level lookup and 128-bit buffered
+  coefficient emission; direct frame emission into the body with checkpoint/rollback.
+- Decoder/handler fast paths: deferred synthesis flush batching, parallel inverse transforms
+  across blocks/channels (sequential dequantise/window/overlap order preserved), direct f32
+  sample sink and interleaving to replace AudioFrame byte round-trips, AVX2 planar
+  interleaved-f32 -> f64 conversion, AVX2 WAV s16 quantisation, and a canonical 44-byte
+  PCM16 WAV fast decode with fallback to Symphonia. Profiling harness code is stripped from
+  the vendored crate, which builds with zero warnings (`cargo check --release --offline
+  --lib`, exit 0).
+- Verification: vendored crate 940 tests passed (925 lib + 1 encoder_ladder + 4
+  encoder_streams + 3 lsp_model + 3 sandbox_encoded + 4 vendor_streams); audio tests 18/18;
+  workspace tests 117/117. Fresh release binary produces the exact reference hashes:
+  WAV->WMA 968,132 B SHA-256 `3DC64E22...CD87FB`; encoded WMA->WAV 10,588,204 B SHA-256
+  `49EAD016...19A0D4`; `inputs\input.wma` -> WAV SHA-256 `90E57DC3...65A0`.
+- Benchmark record (`audio-work\prof\results-final2.json`, ffmpeg 9.1, CLI wall-clock, 60 s
+  stereo 44.1 kHz, 2 warmups + 7 reps, median, startup included; host load 49% -> 58% with
+  background RustClient/RustDedicated active): `wav->wma` 0.2118 s vs 0.2436 s (1.15x,
+  ConvertRS faster), `wma->wav` 0.0839 s vs 0.0739 s (0.88x, ffmpeg faster), overall
+  geomean ff/rs 1.549 (ConvertRS/ffmpeg 0.645), improved from 1.84x baseline. Output hashes
+  match the references above. An earlier similar run (`results-final1.json`) read 1.16x /
+  0.96x / geomean 1.557.
+
+Consequences:
+
+- ConvertRS now beats ffmpeg on WMA encoding in the local CLI benchmark and is close to
+  parity on WMA decode; the overall WMA gap that dominated the baseline geomean is gone
+  (remaining geomean gap is largely lossless/container decode paths). Host load was not
+  fully quiet, so numbers are recorded with that caveat; a quiet-host rerun is optional.
+- The WMA codec is now a maintained local fork rather than an unmodified crates.io
+  dependency; upstream attribution/licence files stay in-tree and future upstream updates
+  must be merged consciously.
+- Installed local CLI updated to 7,558,656 B SHA-256
+  `6B0897F129AE22C27598EE6A0D96FECDFCAD45F4659ADFA85E5CC515B7E174B9` (`convert-rs
+  0.3.0`); public `v0.3.0`, `v0.2.0` and `v0.1.0` releases/assets remain unchanged.

@@ -172,6 +172,51 @@ Uploaded 7 assets: `convert-gui.exe` (id 924768894), `convert-gui.ico` (92476956
 `SHA256SUMS.txt`; `v0.1.0` (id `490604287`, bodyLen 0) and `v0.2.0` (id `492025214`, bodyLen
 609) unchanged.
 
+## Audio/WMA optimization (2026-12-23, ADR-022)
+
+Local commit `39714e1` "Optimize WMA encode/decode and WAV paths (bit-exact)" (76 files)
+significantly speeds up WMA encode/decode and the shared WAV/audio handler paths without
+changing output bytes or adding an ffmpeg runtime dependency:
+
+- Vendor a modified MIT copy of `oxideav-wma` 0.0.6 at `vendor/oxideav-wma` as a path
+  dependency (root workspace excludes it; nested `target/` and `Cargo.lock` git-ignored;
+  upstream `LICENSE`, `README.md`, `CHANGELOG.md` kept, no `.git`). The crate keeps
+  `#![deny(unsafe_code)]` with localized justified AVX2 `#[allow(unsafe_code)]`, runtime
+  `is_x86_feature_detected!("avx2")` dispatch and zero profiling instrumentation; vendor lib
+  `cargo check --release --offline --lib` exits 0 with zero warnings. IEEE operation order is
+  preserved (no FMA/reassociation) and the rate-control probe/trial-abort invariants are
+  unchanged.
+- Encoder: shared frame analyses/geometry across candidates, parallel frame analysis and
+  candidate evaluation in deterministic election order, parallel forward MLT/FFT, AVX2
+  FFT/MLT stages + twiddles, count-only sparse coefficient scan with early budget abort,
+  gain-key probe memoisation, two reusable scratch block buffers, packed lookup + 128-bit
+  buffered coefficient emission, direct body bit-writer checkpoint/rollback.
+- Decoder/audio handler (`convert-core/src/handlers/audio.rs`): deferred synthesis flush
+  batching, parallel inverse transforms across blocks/channels with sequential
+  dequantise/window/overlap order, direct f32 sample sink (no AudioFrame byte round-trip),
+  AVX2 planar f32->f64 conversion, AVX2 WAV s16 quantisation, canonical 44-byte PCM16 WAV
+  fast decode with Symphonia fallback.
+- Verification: vendored crate 940 tests passed (925 lib + 1 encoder_ladder + 4
+  encoder_streams + 3 lsp_model + 3 sandbox_encoded + 4 vendor_streams); audio tests 18/18;
+  workspace tests 117/117; fresh release build (`vendor-release2`, 33.22s). Exact reference
+  hashes from the fresh binary and benchmark: WAV->WMA 968,132 B SHA-256 `3DC64E22...CD87FB`;
+  encoded WMA->WAV 10,588,204 B SHA-256 `49EAD016...19A0D4`; `inputs\input.wma` -> WAV
+  SHA-256 `90E57DC3...65A0`.
+- CLI benchmark vs ffmpeg 9.1 (60 s stereo 44.1 kHz; 2 warmups + 7 reps, median, startup
+  included; host load 49% -> 58% with background RustClient/RustDedicated active;
+  `audio-work\prof\results-final2.json`): `wav->wma` 0.2118 s vs 0.2436 s (**1.15x**, ConvertRS
+  faster; baseline 7.0366 s vs 0.2317 s); `wma->wav` 0.0839 s vs 0.0739 s (0.88x; baseline
+  7.1412 s vs 0.0765 s, now near parity); overall 10-scenario geomean ff/rs = 1.549 vs 1.84
+  baseline. An earlier run with load rising 41% -> 100% (`results-final1.json`) measured 1.16x
+  encode, 0.96x decode, geomean 1.557; output hashes exact in both. Host was not fully quiet,
+  so treat absolute times with that caveat.
+- Installed local CLI replaced: `C:\Users\Mysticcc\.local\bin\convert-rs.exe` 7,558,656 B
+  SHA-256 `6B0897F129AE22C27598EE6A0D96FECDFCAD45F4659ADFA85E5CC515B7E174B9` (`--version` =
+  `convert-rs 0.3.0`); previous binary backed up at
+  `audio-work\prof\convert-rs-v0.3.0-installed.exe`. No new release published; public
+  `v0.3.0`, `v0.2.0` and `v0.1.0` release assets remain unchanged. Full work log:
+  `audio-work\prof\opt-notes.md`.
+
 ## Status
 
 Wave 1 (browser-free core of `p2r3/convert`) is **ported and green**. Wave 2 has **ten pure
@@ -360,8 +405,13 @@ SHA-256 `F8CDE25A587B7208B477492EA40C82CC83DC438B8D46349F2C95C2E24762796E`, inst
 same `.local\bin` path; window "Convert" 1020x880, simplified single-page form (file list,
 target combo, overwrite checkbox, results card with "Abrir").
 
-## Decisions (ADR-001..021 in `DECISIONS.md`)
+## Decisions (ADR-001..022 in `DECISIONS.md`)
 
+- ADR-022 (2026-12-23): vendored modified MIT `oxideav-wma` 0.0.6 at `vendor/oxideav-wma`
+  (with upstream attribution/licence files) and bit-exact WMA/WAV fast paths; local commit
+  `39714e1`. WMA encode 0.2118 s vs ffmpeg 0.2436 s (1.15x faster), decode 0.0839 s vs
+  0.0739 s (near parity), overall ff/rs geomean 1.549 (from 1.84); details above and in
+  `DECISIONS.md`. Existing public releases unchanged.
 - ADR-021 (2026-12-22): native pure-Rust `audio` handler (M4A, M4B input-only, MP3, WAV,
   FLAC, OGG, WMA) with shared `audioBitrate`/`sampleRate`/`channels` options; codecs,
   processing, WMA v1 gain workaround, AAC stereo-only decode limitation and test counts

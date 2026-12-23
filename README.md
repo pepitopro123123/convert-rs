@@ -202,8 +202,9 @@ convert/
 │                   cases (separate excluded crate, not part of the default workspace tests)
 ├── benchmarks/     Handler benchmark harness, methodology and recorded results
 ├── scripts/        Release packaging (package-release.ps1) and porting-time data generators
+├── vendor/oxideav-wma/  Bundled MIT-licensed `oxideav-wma` 0.0.6 WMA codec (modified; upstream LICENSE/README/CHANGELOG retained)
 ├── docs/           README assets and application screenshots
-├── DECISIONS.md    Architecture decision records (ADR-001..ADR-021)
+├── DECISIONS.md    Architecture decision records (ADR-001..ADR-022)
 ├── HANDOFF.md      Status, verification evidence, next steps and gotchas
 ├── MAP.md          Source-to-Rust mapping per module
 └── GLOSSARY.md     Glossary of original and Rust names
@@ -292,7 +293,7 @@ Fixtures under `convert-core/tests/fixtures/` were generated from the original T
 | Document | What it covers |
 | :-- | :-- |
 | [`HANDOFF.md`](HANDOFF.md) | Current port status, verified behavior, next steps and gotchas |
-| [`DECISIONS.md`](DECISIONS.md) | Architecture decision records (ADR-001..ADR-021) |
+| [`DECISIONS.md`](DECISIONS.md) | Architecture decision records (ADR-001..ADR-022) |
 | [`MAP.md`](MAP.md) | Mapping from original TypeScript modules to Rust crates and tests |
 | [`GLOSSARY.md`](GLOSSARY.md) | Original and Rust terminology |
 | [`benchmarks/README.md`](benchmarks/README.md) | Handler benchmark methodology, recorded environment and reproduction steps |
@@ -322,7 +323,7 @@ This repository is focused on the native Rust port. If you want to contribute a 
 - Native Rust port, desktop GUI and CLI: code and documentation in this repository.
 - License: [GPL-2.0-or-later](LICENSE), same as the original project.
 - Embedded Inter fonts are © The Inter Project Authors, licensed under the SIL Open Font License 1.1 (see [`convert-gui/assets/Inter-LICENSE.txt`](convert-gui/assets/Inter-LICENSE.txt)).
-- The `audio` handler uses third-party crates under GPL-compatible licenses: Symphonia (MPL-2.0), `rusty_aac`/`rusty_flac`/`rusty_mp3`/`rusty_vorbis` and `shiguredo_mp4` (Apache-2.0), `ogg` (BSD-3-Clause), and `oxideav-wma`/`oxideav-core` (MIT).
+- The `audio` handler uses third-party crates under GPL-compatible licenses: Symphonia (MPL-2.0), `rusty_aac`/`rusty_flac`/`rusty_mp3`/`rusty_vorbis` and `shiguredo_mp4` (Apache-2.0), `ogg` (BSD-3-Clause), and `oxideav-wma`/`oxideav-core` (MIT). WMA uses a bundled, modified copy of `oxideav-wma` 0.0.6 at [`vendor/oxideav-wma`](vendor/oxideav-wma); its upstream `LICENSE`, `README.md` and `CHANGELOG.md` are retained in that directory.
 
 <div align="center">
 <sub>Built with Rust, egui/eframe and rfd. Original "Convert to it!" by p2r3 and contributors.</sub>
