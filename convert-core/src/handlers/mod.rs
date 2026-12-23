@@ -1,5 +1,6 @@
 //! Ports of the pure handlers under `src/handlers/`.
 
+pub mod audio;
 pub mod bson;
 mod bson_fast;
 pub mod curani;

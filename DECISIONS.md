@@ -757,3 +757,68 @@ Consequences:
   "Convert to it! Rust Port v0.1.0".
 - `docs/screenshots/*.png` must be recaptured from the rebuilt GUI (blue logo/old title
   otherwise).
+
+## ADR-021: Native pure-Rust `audio` handler (M4A/M4B/MP3/WAV/FLAC/OGG/WMA)
+
+Status: accepted (2026-12-22), branch `feat/audio-m4a`.
+
+Context: ConvertRS had no audio conversion handler; the original web app relied on
+browser/WASM codecs. The goal is one native `audio` handler that decodes and encodes common
+audio formats without any system ffmpeg runtime. Local ffmpeg 9.1 was used only to generate
+test fixtures and cross-check output.
+
+Decision:
+
+- Formats: `m4a` (`MPEG-4 Audio`, `audio/mp4`), `m4b` (`MPEG-4 Audiobook`, input-only),
+  `mp3`, `wav`, `flac`, `ogg` (shared `formats::{mp3,wav,flac,ogg}()` definitions) and `wma`
+  (`Windows Media Audio`, `audio/x-ms-wma`, local definition). Order: `m4a, m4b, mp3, wav,
+  flac, ogg, wma`; all `from_to(true, true)` except `m4b .from()`; WAV/FLAC `.lossless()`.
+- Options: shared `audioBitrate`, `sampleRate`, `channels` on lossy outputs (M4A, MP3, OGG,
+  WMA), `sampleRate`/`channels` on WAV/FLAC; none on M4B. Raw integer parsing happens first
+  (`audioBitrate`, `sampleRate`, `channels`), then validation in that order: bitrate 8..=512
+  kbps (default 128), sampleRate 1000..=384000 plus codec rate lists (MP3/WMA
+  `[8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000]`, M4A 13 AAC rates incl.
+  7350; omitted rate snaps to the nearest allowed, ties prefer the lower rate), channels
+  1..=8 and per-codec max (MP3/WMA 2, M4A 6, WAV/FLAC/OGG 8; omitted clamps source). Handler
+  errors are `range_error`; unsupported input/output are `type_error` (`Unsupported input
+  format: ...` / `Unsupported output format: ...`).
+- Decoders: Symphonia 0.6.1 (`aac, alac, flac, mp3, pcm, vorbis, isomp4, ogg, wav, opt-simd,
+  all-meta`) for MP3, M4A/M4B (AAC/ALAC), FLAC, OGG Vorbis and WAV; own ASF muxer/demuxer
+  around `oxideav-wma` 0.0.6 for WMA v1/v2. Encoders: own 16-bit PCM canonical 44-byte RIFF
+  WAV writer, `rusty_flac` 0.6.0, `rusty_mp3` 1.7.1, `rusty_vorbis` 0.6.0 + `ogg` 0.9.2,
+  `rusty_aac` 2.3.1 + `shiguredo_mp4` 2026.5.0 (ftyp retagged `M4A `), and `oxideav-wma`
+  `WmaEncoder` (wma2) inside the own ASF muxer.
+- Processing: samples are normalized to f32 and non-finite values sanitized to 0; channel
+  mixing (mono downmix = mean; mono -> N duplicates into all N channels; fold extra channels
+  at 0.70710678; upmix zero-pads) then a Hann-windowed sinc resampler (256-phase LUT,
+  rational output length `(frames*dst + src/2)/src`, weight normalization) when the rate
+  changes. Output quantization is `(s*32768).round().clamp(-32768,32767) as i16`.
+- WMA v1 workaround: ffmpeg `wmadec.c` applies `mdct_norm = 1/n4; if (version == 1)
+  mdct_norm *= sqrt(n4)`, which `oxideav-wma` 0.0.6 omits, leaving v1 output 1/32 at
+  44.1 kHz (correlation 0.999995 with ffmpeg at a 4096-sample lag; ~50 dB SNR after x32).
+  `decode_wma` post-scales tag `0x0160` streams by `sqrt(frame_length/2)` (512 <=16 kHz,
+  1024 <=32 kHz, 2048 otherwise). Only fixed-block v1 streams are supported; decoded WMA
+  keeps the codec lead-in latency (no trimming).
+- Limitations: Symphonia's AAC decoder handles mono/stereo only, so >2-channel AAC inputs
+  fail with `Failed to decode audio: unsupported feature: aac: aac too complex`, though the
+  handler can encode valid 6-channel M4A. MP3/WMA outputs default to at most 2 channels.
+  Shared Settings specs validate `audioBitrate` >= 1, `sampleRate` 1000..=384000 and
+  `channels` 1..=8 before the handler (invalid values get CLI warnings and are dropped);
+  handler-only bounds (bitrate 8..=512, discrete rates, codec channel max) surface as handler
+  errors.
+- Registration/tests: `AudioHandler` first in `convert-cli/src/registry.rs` and
+  `handlers/mod.rs` (alphabetical order); `bench_handler` knows `"audio"`; the registry has
+  11 handlers / 69 raw format choices -> 48 unique input / 35 unique output formats. New
+  `convert-core/tests/audio_test.rs` (18 tests) plus 11 fixtures under
+  `convert-core/tests/fixtures/audio/` (ffmpeg 9.1-generated WAV/FLAC/MP3/OGG/M4A/M4B/ALAC/
+  WMA v1/v2). Updated CLI handler counts/order (13 tests; fixed the stale version assertion
+  to use `CARGO_PKG_VERSION`) and GUI catalog counts 48/35/11. Dependency licenses: Symphonia
+  MPL-2.0, `rusty_*` and `shiguredo_mp4` Apache-2.0, `ogg` BSD-3-Clause, `oxideav-*` MIT.
+
+Consequences:
+
+- ConvertRS converts audio natively on Windows x64 without ffmpeg or browser codecs; M4B is
+  accepted as input only and WMA encodes as v2.
+- Multichannel AAC decoding stays unavailable until Symphonia or another decoder supports
+  it; 6-channel M4A output is verified with ffmpeg.
+- WMA v1 output loudness depends on the documented post-scale workaround.

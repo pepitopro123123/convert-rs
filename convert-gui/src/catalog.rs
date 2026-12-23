@@ -474,9 +474,9 @@ mod tests {
         let to_ids: HashSet<&str> = catalog.to.iter().map(|f| f.identifier.as_str()).collect();
         assert_eq!(from_ids.len(), catalog.from.len());
         assert_eq!(to_ids.len(), catalog.to.len());
-        assert_eq!(catalog.from.len(), 42, "input formats");
-        assert_eq!(catalog.to.len(), 30, "output formats");
-        assert_eq!(catalog.handler_count, 10);
+        assert_eq!(catalog.from.len(), 48, "input formats");
+        assert_eq!(catalog.to.len(), 35, "output formats");
+        assert_eq!(catalog.handler_count, 11);
     }
 
     #[test]
