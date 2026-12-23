@@ -9,6 +9,7 @@ use convert_core::format_handler::{
     FileFormat, FormatHandler, HandlerDefinition, format_identifier,
 };
 use convert_core::formats::special_formats;
+use convert_core::handlers::audio::AudioHandler;
 use convert_core::handlers::bson::BsonHandler;
 use convert_core::handlers::curani::CurAniHandler;
 use convert_core::handlers::exe_to_bat::ExeToBatHandler;
@@ -50,6 +51,7 @@ pub struct Registry {
 
 fn create_handlers() -> Vec<Box<dyn FormatHandler>> {
     vec![
+        Box::new(AudioHandler::new()),
         Box::new(BsonHandler::new()),
         Box::new(CurAniHandler::new()),
         Box::new(ExeToBatHandler::new()),

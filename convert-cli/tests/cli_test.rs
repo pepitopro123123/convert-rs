@@ -120,6 +120,7 @@ fn list_handlers_json_and_text() {
     assert_eq!(
         names,
         vec![
+            "audio",
             "bson",
             "curani",
             "exeToBat",
@@ -136,8 +137,18 @@ fn list_handlers_json_and_text() {
         .iter()
         .map(|h| h["supportedFormats"].as_array().unwrap().len())
         .collect();
-    assert_eq!(counts, vec![2, 3, 2, 9, 2, 2, 11, 10, 2, 19]);
-    let curani_formats: Vec<&str> = handlers[1]["supportedFormats"]
+    assert_eq!(counts, vec![7, 2, 3, 2, 9, 2, 2, 11, 10, 2, 19]);
+    let audio_formats: Vec<&str> = handlers[0]["supportedFormats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["format"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        audio_formats,
+        vec!["m4a", "m4b", "mp3", "wav", "flac", "ogg", "wma"]
+    );
+    let curani_formats: Vec<&str> = handlers[2]["supportedFormats"]
         .as_array()
         .unwrap()
         .iter()
@@ -148,6 +159,7 @@ fn list_handlers_json_and_text() {
     let text = run(&["list", "handlers"]);
     assert_eq!(text.status, 0, "stderr={}", text.stderr);
     assert!(text.stdout.contains("HANDLER"));
+    assert!(text.stdout.contains("audio"));
     assert!(text.stdout.contains("curani"));
     assert!(text.stdout.contains("3 formats"));
     assert!(text.stdout.contains("textToSource"));
@@ -1065,7 +1077,11 @@ fn convert_errors_usage_and_help() {
     // Version and help.
     let version = run(&["--version"]);
     assert_eq!(version.status, 0);
-    assert!(version.stdout.starts_with("convert-rs 0.1.0"));
+    assert!(
+        version
+            .stdout
+            .starts_with(&format!("convert-rs {}", env!("CARGO_PKG_VERSION")))
+    );
     let version_short = run(&["-V"]);
     assert_eq!(version_short.status, 0);
     assert_eq!(version_short.stdout, version.stdout);

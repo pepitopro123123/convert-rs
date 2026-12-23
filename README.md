@@ -10,7 +10,7 @@
 [![License](https://img.shields.io/badge/license-GPL--2.0--or--later-2ea043?style=flat-square)](LICENSE)
 [![Rust edition](https://img.shields.io/badge/rust-edition%202024-dea584?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4?style=flat-square&logo=windows&logoColor=white)](#download)
-[![Tests](https://img.shields.io/badge/tests-91%20passing-2ea043?style=flat-square)](#testing--verification)
+[![Tests](https://img.shields.io/badge/tests-117%20passing-2ea043?style=flat-square)](#testing--verification)
 
 <br />
 
@@ -21,7 +21,7 @@
 
 <br /><br />
 
-<img src="docs/screenshots/formats.png" alt="ConvertRS native desktop app showing the format explorer with 30 output formats" width="860" />
+<img src="docs/screenshots/formats.png" alt="ConvertRS native desktop app showing the format explorer with 35 output formats" width="860" />
 
 <sub>The native format explorer — every format shown is compiled into the application.</sub>
 
@@ -40,7 +40,7 @@ This standalone repository is Rust-only. The original web app source is not incl
 - **One engine, two front ends.** The desktop GUI and the CLI share the same format catalog, conversion graph and handlers.
 - **Graph-powered conversions.** Routes can chain through intermediate formats — for example `TOON → JSON → BSON` or `ANI → CUR → ICO` — with dead-end fallback matching the original converter.
 - **On-device by design.** Files are read and written locally; there is no server, upload step or external runtime to install.
-- **Small, self-contained binaries.** Around 11.5 MB for the GUI and 2.2 MB for the CLI, with fonts embedded. No installer required.
+- **Small, self-contained binaries.** Around 16 MB for the GUI and 7 MB for the CLI, with fonts embedded. No installer required.
 - **Faithful to the original.** Behavior was ported from the TypeScript implementation and checked against recorded oracle fixtures for handlers, detection, traversal and GUI ranking logic.
 
 ## Download
@@ -132,10 +132,11 @@ wrote out\sample.bson (30 bytes)
 
 ## Supported formats
 
-The current build compiles **10 handlers**, giving **42 input formats** and **30 output formats** after deduplicating by format identifier. Conversions can chain steps through the handler graph to reach a target format.
+The current build compiles **11 handlers**, giving **48 input formats** and **35 output formats** after deduplicating by format identifier. Conversions can chain steps through the handler graph to reach a target format.
 
 | Handler | Converts | Details |
 | :-- | :-- | :-- |
+| `audio` | M4A, M4B, MP3, WAV, FLAC, OGG, WMA | Native pure-Rust audio conversion: decodes with Symphonia plus own ASF/WMA glue over `oxideav-wma`, and encodes WAV, FLAC, MP3, OGG Vorbis, M4A and WMA. Shared `audioBitrate` (8–512 kbps, default 128), `sampleRate` and `channels` options; M4B is input-only. |
 | `bson` | JSON ↔ BSON | Pure-Rust BSON serialization and deserialization, including extended types such as Decimal128, Date, DBRef, UUID and `$convertArrayRoot`. |
 | `curani` | ANI, CUR, ICO | Windows animated cursors and icons with all nine conversion paths, including multi-step fallbacks such as `ANI → CUR → ICO`. |
 | `exeToBat` | EXE → Windows batch | Emits a self-extracting `.bat` wrapper with a Base64 payload decoded through `certutil`. |
@@ -191,7 +192,7 @@ Speedup is original time divided by ConvertRS time; above 1× means ConvertRS is
 ```text
 convert/
 ├── convert-core/   Core library: format catalog, settings and options, MIME normalization,
-│                   format detection, traversal graph, priority queue, 10 handlers, LZH codec,
+│                   format detection, traversal graph, priority queue, 11 handlers, LZH codec,
 │                   benchmark handler example
 ├── convert-cli/    convert-rs: handler registry, format resolver, conversion engine,
 │                   text/JSON output, integration tests
@@ -202,7 +203,7 @@ convert/
 ├── benchmarks/     Handler benchmark harness, methodology and recorded results
 ├── scripts/        Release packaging (package-release.ps1) and porting-time data generators
 ├── docs/           README assets and application screenshots
-├── DECISIONS.md    Architecture decision records (ADR-001..ADR-020)
+├── DECISIONS.md    Architecture decision records (ADR-001..ADR-021)
 ├── HANDOFF.md      Status, verification evidence, next steps and gotchas
 ├── MAP.md          Source-to-Rust mapping per module
 └── GLOSSARY.md     Glossary of original and Rust names
@@ -254,7 +255,7 @@ SHA256SUMS.txt
 
 ## Testing & verification
 
-The workspace test suite has **99 tests** and passes from the clean Rust-only tree:
+The workspace test suite has **117 tests** and passes from the clean Rust-only tree:
 
 ```powershell
 cargo test --workspace --no-fail-fast
@@ -264,6 +265,7 @@ cargo test --workspace --no-fail-fast
 | :-- | --: | :-- |
 | `convert-cli` integration | 13 | Convert, search, detect, lists, settings, PNG → WebP, errors, output handling |
 | `convert-core` unit | 34 | Core API, formats, settings, detection, priority queue, traversal graph |
+| `audio` | 18 | Fixture decode, format encode/decode round trips, options and boundaries, channel mixing, resampling, errors |
 | Handler integration | 4 | Recorded oracle cases across handlers |
 | `pngWebp` | 7 | PNG variants (RGBA, RGB, grayscale), quality setting, alpha handling, errors |
 | `lzh` codec | 8 | LZH decoding and encoding fixtures |
@@ -273,13 +275,14 @@ cargo test --workspace --no-fail-fast
 | `toon` | 3 | 605 oracle cases, malformed input and MIME errors |
 | Traversal graph | 11 | Search cost and candidate ordering |
 | `convert-gui` unit | 15 | Catalog counts, detection, search, ranking, job pipeline, orange brand icon |
-| **Total** | **99** | |
+| **Total** | **117** | |
 
-Fixtures under `convert-core/tests/fixtures/` were generated from the original TypeScript oracles and kept as read-only evidence. The separate `settings-rs` crate records its own 503-case verification gate.
+Fixtures under `convert-core/tests/fixtures/` were generated from the original TypeScript oracles (and with ffmpeg 9.1 for the `audio` handler) and kept as read-only evidence. The separate `settings-rs` crate records its own 503-case verification gate.
 
 ## Known limitations
 
-- **Partial handler coverage.** Ten handlers are compiled in: the nine ported from upstream plus the native `pngWebp` handler. The upstream web app has additional handlers that depend on browser/WASM or npm-only packages; those are not part of this build yet.
+- **Partial handler coverage.** Eleven handlers are compiled in: the nine ported from upstream plus the native `pngWebp` and `audio` handlers. The upstream web app has additional handlers that depend on browser/WASM or npm-only packages; those are not part of this build yet.
+- **Audio codec limits.** AAC decoding in Symphonia supports mono and stereo only, so multichannel AAC (M4A/M4B) inputs with more than two channels are rejected; the handler can still encode 6-channel M4A. MP3 and WMA outputs are limited to two channels (more channels are folded down by default), while WAV/FLAC/OGG support up to eight. WMA decoding of WMA v1 streams assumes fixed block sizes and scales v1 output by `sqrt(frame_length/2)` to compensate for a missing normalisation in `oxideav-wma` 0.0.6; decoded WMA keeps the codec lead-in latency instead of trimming it.
 - **Unsigned Windows binaries.** Builds currently target Windows x64 only and are not code-signed, so SmartScreen may warn on first launch.
 - **Same-extension batches.** Files added to one GUI conversion batch must share the same extension.
 - **CLI naming.** The binary is named `convert-rs.exe` to avoid colliding with Windows' built-in `convert.exe`.
@@ -289,7 +292,7 @@ Fixtures under `convert-core/tests/fixtures/` were generated from the original T
 | Document | What it covers |
 | :-- | :-- |
 | [`HANDOFF.md`](HANDOFF.md) | Current port status, verified behavior, next steps and gotchas |
-| [`DECISIONS.md`](DECISIONS.md) | Architecture decision records (ADR-001..ADR-020) |
+| [`DECISIONS.md`](DECISIONS.md) | Architecture decision records (ADR-001..ADR-021) |
 | [`MAP.md`](MAP.md) | Mapping from original TypeScript modules to Rust crates and tests |
 | [`GLOSSARY.md`](GLOSSARY.md) | Original and Rust terminology |
 | [`benchmarks/README.md`](benchmarks/README.md) | Handler benchmark methodology, recorded environment and reproduction steps |
@@ -319,6 +322,7 @@ This repository is focused on the native Rust port. If you want to contribute a 
 - Native Rust port, desktop GUI and CLI: code and documentation in this repository.
 - License: [GPL-2.0-or-later](LICENSE), same as the original project.
 - Embedded Inter fonts are © The Inter Project Authors, licensed under the SIL Open Font License 1.1 (see [`convert-gui/assets/Inter-LICENSE.txt`](convert-gui/assets/Inter-LICENSE.txt)).
+- The `audio` handler uses third-party crates under GPL-compatible licenses: Symphonia (MPL-2.0), `rusty_aac`/`rusty_flac`/`rusty_mp3`/`rusty_vorbis` and `shiguredo_mp4` (Apache-2.0), `ogg` (BSD-3-Clause), and `oxideav-wma`/`oxideav-core` (MIT).
 
 <div align="center">
 <sub>Built with Rust, egui/eframe and rfd. Original "Convert to it!" by p2r3 and contributors.</sub>

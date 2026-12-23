@@ -10,14 +10,15 @@ current handoff.
 - `settings-rs/` - rust-anything napi unit for `src/Settings.ts` (`isShared`, `qualifyKey`).
 - `convert-core/` - hand-ported Rust core library. Wave 1 (browser-free core) is complete;
   wave 2 has ten pure handler modules ported (LZH, textToSource, htmlEmbed, minecraftLang,
-  wavebreak, textEncoding + xtencode, curani, exeToBat, bson, toon).
+  wavebreak, textEncoding + xtencode, curani, exeToBat, bson, toon) plus two native handlers
+  (`pngWebp`, `audio`).
 - `benchmarks/` - handler benchmark harness (`run_benchmarks.ts`, `README.md`) and README
   chart renderer (`render_chart.py` → `docs/assets/benchmarks-{light,dark}.png`): compares the
   Rust handlers in-process (`convert-core/examples/bench_handler.rs`) with the upstream
   TypeScript handlers under Bun, verifies outputs by SHA-256, and stores recorded runs under
   `benchmarks/results/` (`2026-12-21-windows-x64.json`: ConvertRS faster in 11/11
   scenarios, 11/11 outputs byte-identical).
-- `convert-cli/` - native CLI (`convert-rs.exe`): registry of the 9 ported handlers, format
+- `convert-cli/` - native CLI (`convert-rs.exe`): registry of the 11 compiled handlers, format
   name resolution/detection, conversion engine (search, dead-end retry, per-step execution,
   strict/relaxed settings), `--json` output. Installed copy at
   `C:\Users\Mysticcc\.local\bin\convert-rs.exe`. Named `convert-rs` because Windows'
@@ -60,14 +61,15 @@ current handoff.
 | `src/handlers/exeToBat.ts` | `convert-core::handlers::exe_to_bat` | done (wave 2) | `curani_exe_test.rs` (23 cases) + `curani-exe-oracle.json` | `ExeToBatHandler` / `exeToBat`; base64 payload, certutil batch template, MIME checks, `stripExt` naming |
 | `src/handlers/bson.ts` | `convert-core::handlers::bson` | done (ADR-014) | `bson_test.rs` (210 cases) + `bson-oracle.json` | `BsonHandler` / `bson`; pure-Rust port of npm `bson@7.3.3` defaults: JSON-like parse + serializer, iterative deserializer, Decimal128/Date/DBRef/UUID semantics, `$convertArrayRoot` wrapper; deviations: malformed-JSON `SyntaxError` wording, no `RegExp` validation |
 | `src/handlers/toon.ts` | `convert-core::handlers::toon` | done (ADR-015) | `toon_test.rs` (605 cases) + `toon-oracle.json` | `ToonHandler` / `toon`; pure-Rust port of `@toon-format/toon@4.4.0` default codec (strict, indentSize 2, comma): UTF-16 `JsString`/`Val`, JS-like JSON parse, encoder, event-builder decoder; exact `ToonDecodeError` line-prefixed messages; deviations: malformed-JSON `SyntaxError` wording |
+| native audio (no upstream TS) | `convert-core::handlers::audio` | done (ADR-021) | `audio_test.rs` (18) + `tests/fixtures/audio/` | `AudioHandler` / `audio`; formats `m4a`, `m4b` (input only), `mp3`, `wav`, `flac`, `ogg`, `wma`; Symphonia 0.6.1 decoders + own ASF glue around `oxideav-wma` 0.0.6; encoders WAV (own canonical RIFF), `rusty_flac` 0.6.0, `rusty_mp3` 1.7.1, `rusty_vorbis` 0.6.0 + `ogg` 0.9.2, `rusty_aac` 2.3.1 + `shiguredo_mp4` 2026.5.0, `oxideav-wma` `WmaEncoder`; options `audioBitrate` (8..=512 kbps, default 128), `sampleRate`, `channels`; channel mix + Hann-windowed sinc resampler; WMA v1 post-scale workaround; AAC decode stereo-only |
 | `pngWebp` (native) | `convert-core::handlers::png_webp` | done | `png_webp_test.rs` (7) + CLI `png_to_webp_honours_quality` | Native PNG -> lossy WebP via `png` 0.18 + `webp` 0.3.1/libwebp; shared `quality` option (default 80); opaque pixels drop alpha; `FormatHandler::do_convert_with_options` carries sanitized step options |
 | `src/common/canvas.ts`, `dom.ts`, `gzip.ts`, `wav.ts`, `zip.ts` | - | open | - | browser/npm helpers; decide per helper (gzip -> flate2? zip -> zip? wav pure?, dom/canvas browser-only or TS side) |
 | `src/handlers/{css,config,...}.ts` | - | candidates (wave 2) | - | `css.ts` needs less/sass, `config.ts` needs confbox, `lzh.ts` wrapper/har.ts need `common/zip.ts` (JSZip), `gzip.ts`/`svgz.ts`/`nbt.ts` need gzip helper, `json.ts` needs yaml/papaparse/parseXML |
 | `src/handlers/` (remaining) | - | deferred | - | inventory in `HANDOFF.md`; browser/WASM/npm-bound or require `common/{gzip,zip,wav}.ts` first |
-| `src/Converter.ts` (per-step `doConvert`), `src/main.ts` (search flow) | `convert-cli` (`src/engine.rs`, `src/registry.rs`, `src/resolve.rs`) | done (ADR-013..015) | `convert-cli/tests/cli_test.rs` (12 tests) | `Registry` (9 handlers, 60 choices), `Engine::{search, convert}`: best-tier name resolution, UI-style loose detection, target handler fallback, strict/relaxed settings + `target_accepts_settings` pre-check, dead-end prefix retry (`MAX_PATH_ATTEMPTS = 1024`), handler-local formats, sanitize/dropped-option warnings, folder copy, empty-output checks |
+| `src/Converter.ts` (per-step `doConvert`), `src/main.ts` (search flow) | `convert-cli` (`src/engine.rs`, `src/registry.rs`, `src/resolve.rs`) | done (ADR-013..015, ADR-021) | `convert-cli/tests/cli_test.rs` (13 tests) | `Registry` (11 handlers, 69 raw choices -> 48 unique input / 35 unique output formats), `Engine::{search, convert}`: best-tier name resolution, UI-style loose detection, target handler fallback, strict/relaxed settings + `target_accepts_settings` pre-check, dead-end prefix retry (`MAX_PATH_ATTEMPTS = 1024`), handler-local formats, sanitize/dropped-option warnings, folder copy, empty-output checks |
 | CLI front end (`convert-rs.exe`) | `convert-cli` (`src/lib.rs`, `src/main.rs`) | done (ADR-013) | `convert-cli/tests/cli_test.rs` | commands `convert`, `search`, `detect`, `list formats`, `list handlers`, `help`, `version`; `--json`, `--debug`, `--simple`, `--strict-settings`, `--overwrite`, `--set`; exit 0/1/2; release exe installed in `.local\bin\convert-rs.exe` (named `-rs` to avoid Windows' system32 `convert.exe`) |
 | Native desktop GUI (`convert-gui.exe`) | `convert-gui` (`main.rs`, `app.rs`, `app/paint.rs`, `widgets.rs`, `theme.rs`, `icon.rs`, `catalog.rs`, `job.rs`, `assets/`) | done (ADR-016, redesigned per ADR-017) | `cargo test -p convert-gui` (15 unit tests: 9 `catalog.rs` + 5 `job.rs` + 1 `icon.rs`) + real-click screenshot runs (`gui-steps.ps1`) | egui/eframe 0.38 (glow) + rfd 0.18; window "ConvertRS" 1280x900 (min 780x600); manual painting with `Hit`/`Action` hit-testing and real `TextEdit`s for search/output folder; upload page, pick/explorer page (56px header, From→To pills, 200ms debounced search + type-to-search + keyboard grid navigation, 14 category chips, responsive card grid, bottom action bar with file badges + Back/Next/Convert), 320px settings panel (output folder, Rename/Overwrite, format section), run screen (file badge, title/detail, striped progress metrics card, logs, pause/discard/Save/Try again), Invalid/Help/Settings popups (settings card 704x576), full-page drop overlay, footer; Inter 100..800 embedded, light/dark palettes from original CSS tokens; release exe 12,026,368 B SHA-256 `36DF478D...C74881` installed in `.local\bin\convert-gui.exe` + `convert-gui.ico`; desktop shortcut `convert.lnk` opens it |
-| `src/ui/popularity.json`, `FormatRanking.ts`, `FormatExplorer` logic | `convert-gui/src/catalog.rs` | done (ADR-017) | `catalog.rs` 9 tests | 42 unique input / 29 unique target formats deduped by identifier from the 9 compiled handlers (60 choices); embedded `assets/popularity.json`; `explorer_rows` rank formula, match-rank ordering, category/search filters, `detect_file`/`auto_select` |
+| `src/ui/popularity.json`, `FormatRanking.ts`, `FormatExplorer` logic | `convert-gui/src/catalog.rs` | done (ADR-017) | `catalog.rs` 9 tests | 48 unique input / 35 unique target formats deduped by identifier from the 11 compiled handlers (69 choices); embedded `assets/popularity.json`; `explorer_rows` rank formula, match-rank ordering, category/search filters, `detect_file`/`auto_select` |
 | `src/ui/**`, `src/worker.ts`, build tooling (`scripts/build/**`, `buildCache.js`, `recipe/**`) | - | out of scope (ADR-001) | - | Preact UI / worker glue / build tooling are not ported; the native GUI mirrors the web UI's screens and behavior instead (ADR-016/ADR-017) |
 
 ## Test evidence (2026-12-20)
@@ -120,6 +122,15 @@ Total: 91 tests (34 core + 4 handlers + 8 lzh + 1 text_encoding + 1 curani_exe +
 2 bson + 3 toon + 11 traversion + 12 CLI + 15 GUI), exit 0. `settings-rs` keeps its recorded
 503/503 gate result. `TO_EBCDIC` was checked mechanically against `extraUTF.ts`: 256/256
 entries identical.
+
+Test evidence (2026-12-22, branch `feat/audio-m4a`, ADR-021): `cargo test --workspace
+--no-fail-fast` green, 117 tests (13 CLI + 18 `audio_test.rs` + 34 core + 4 handlers + 7
+pngWebp + 8 lzh + 1 textEncoding + 1 curani/exe + 2 bson + 3 toon + 11 traversion + 15 GUI).
+CLI registry now 11 handlers / 69 raw choices -> 48 unique input / 35 unique output formats
+(GUI catalog test asserts 48/35/11). `cli_test.rs::convert_errors_usage_and_help` now reads
+`CARGO_PKG_VERSION` instead of the stale `0.1.0` literal. Audio tests cover 11 ffmpeg 9.1
+fixtures under `convert-core/tests/fixtures/audio/`, every output format roundtrip, option
+boundaries, channel mixing, resampling and error messages.
 
 Benchmark harness (2026-12-21, commit `eab343e`): `benchmarks/run_benchmarks.ts` runs 11
 scenarios covering all 9 compiled handlers against a `p2r3/convert` checkout at upstream

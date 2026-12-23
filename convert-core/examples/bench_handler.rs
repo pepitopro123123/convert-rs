@@ -12,7 +12,7 @@
 
 use convert_core::format_handler::{FileData, FileFormat, FormatHandler};
 use convert_core::handlers::{
-    bson::BsonHandler, curani::CurAniHandler, exe_to_bat::ExeToBatHandler,
+    audio::AudioHandler, bson::BsonHandler, curani::CurAniHandler, exe_to_bat::ExeToBatHandler,
     html_embed::HtmlEmbedHandler, minecraft_lang::MinecraftLangHandler, png_webp::PngWebpHandler,
     text_encoding::TextEncodingHandler, text_to_source::TextToSourceHandler, toon::ToonHandler,
     wavebreak::WavebreakHandler,
@@ -22,6 +22,7 @@ use std::time::Instant;
 
 fn create_handler(name: &str) -> Option<Box<dyn FormatHandler>> {
     match name {
+        "audio" => Some(Box::new(AudioHandler::new())),
         "bson" => Some(Box::new(BsonHandler::new())),
         "curani" => Some(Box::new(CurAniHandler::new())),
         "exeToBat" => Some(Box::new(ExeToBatHandler::new())),

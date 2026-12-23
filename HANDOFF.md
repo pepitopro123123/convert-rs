@@ -86,6 +86,48 @@ tests; added at the user's request, see ADR-019), assets
 `SHA256SUMS.txt` (525 B), all re-downloaded and hash-verified; `v0.1.0` untouched. The binaries
 in `C:\Users\Mysticcc\.local\bin` are still v0.1.0 (not reinstalled yet).
 
+## Native audio handler (2026-12-22, branch `feat/audio-m4a`, ADR-021)
+
+Added the native pure-Rust `audio` handler (`convert-core/src/handlers/audio.rs`), registered
+first in `convert-cli/src/registry.rs` / `handlers/mod.rs` (alphabetical order): decodes M4A,
+M4B, MP3, WAV, FLAC, OGG and WMA with `symphonia` 0.6.1 plus own ASF muxer/demuxer around
+`oxideav-wma` 0.0.6, and encodes WAV (own canonical 44-byte RIFF writer), FLAC
+(`rusty_flac` 0.6.0), MP3 (`rusty_mp3` 1.7.1), OGG Vorbis (`rusty_vorbis` 0.6.0 + `ogg`
+0.9.2), M4A (`rusty_aac` 2.3.1 + `shiguredo_mp4` 2026.5.0 with `M4A ` ftyp) and WMA
+(`oxideav-wma` `WmaEncoder`, wma2). No system ffmpeg runtime; local ffmpeg 9.1 only built
+fixtures/cross-checks. Formats: `m4a`, `m4b` (input only), `mp3`, `wav`, `flac`, `ogg`, `wma`
+(local `Windows Media Audio`/`audio/x-ms-wma` def). Options: shared `audioBitrate` (8..=512
+kbps, default 128), `sampleRate` and `channels` on lossy outputs; `sampleRate`/`channels` on
+WAV/FLAC; none on M4B. Channel mix (mono mean downmix, mono->N duplicate, 0.70710678 fold
+for extra channels, zero-pad upmix) and Hann-windowed sinc resampler with 256-phase LUT.
+WMA v1 workaround: `oxideav-wma` 0.0.6 omits ffmpeg's v1 `sqrt(block_len/2)` MDCT factor
+(output 1/32 at 44.1 kHz, correlation 0.999995 at 4096-sample lag); `decode_wma` post-scales
+tag `0x0160` by `sqrt(frame_length/2)` (512/1024/2048 by rate), reaching ~50 dB SNR vs
+ffmpeg. Known limits: Symphonia AAC decode is mono/stereo only (>2-channel AAC inputs fail;
+6-channel M4A output is valid and ffmpeg-decodes); WMA decode keeps codec lead-in latency
+(no trim); WMA v1 fixed-block streams only. Fixtures: 11 files in
+`convert-core/tests/fixtures/audio/` (595,472 B); tests:
+`convert-core/tests/audio_test.rs` (18 tests: definitions, options/parse order/boundaries,
+mix matrix, resample, lossless byte-identical roundtrips, fixtures decode, all output
+formats roundtrip, errors). Registry now 11 handlers / 69 raw choices -> 48 unique input and
+35 unique output formats; GUI `catalog.rs` counts updated 48/35/11; CLI `cli_test.rs`
+handler order/counts updated and the stale `--version` assertion fixed to use
+`CARGO_PKG_VERSION` (was hard-coded `0.1.0` after the 0.2.0 bump). Workspace:
+`cargo test --workspace --no-fail-fast` green, 117 tests (13 CLI + 18 audio + 34 core + 4
+handlers + 7 pngWebp + 8 lzh + 1 textEncoding + 1 curani/exe + 2 bson + 3 toon + 11 graph +
+15 GUI). Release verification: `cargo build --release --workspace` (1m35s), installed to
+`.local\bin`: `convert-rs.exe` 7,303,680 B (SHA-256 `E53C43A23480C0AAA38DF8337D39FD0EAB6BC7CBEF19AFAB43C26DCBDC8A265C`)
+and `convert-gui.exe` 16,883,712 B (SHA-256 `FA6BDC4B66ABB359981F7515542D9A17ABAA986CD5DF2D2B37862CA5C6AD3714`).
+CLI smoke: encodes WAV -> FLAC/MP3/OGG/M4A/WMA, decodes every fixture to WAV (ffprobe
+matches codecs/rates/channels; WMA v1 RMS 0.08836 vs v2 0.08837), `--set
+audioBitrate=64 --set sampleRate=48000 --set channels=2` on M4A, and `--to mp3 --set
+channels=6` exits 1 with the 2-channel error. GUI release smoke: WAV -> FLAC via format
+search, wrote `tone.flac` (19,573 B, FLAC 44.1 kHz mono 1.5 s) and showed "Converted 1
+file!". Work log:
+`C:\Users\Mysticcc\AppData\Local\Temp\opencode\convert-migration\audio-notes.md`.
+Committed as `c9f3a9d` on `feat/audio-m4a`; pushed and PR #6 opened:
+`https://github.com/pepitopro123123/convert-rs/pull/6` (no release created).
+
 ## Status
 
 Wave 1 (browser-free core of `p2r3/convert`) is **ported and green**. Wave 2 has **ten pure
@@ -274,8 +316,12 @@ SHA-256 `F8CDE25A587B7208B477492EA40C82CC83DC438B8D46349F2C95C2E24762796E`, inst
 same `.local\bin` path; window "Convert" 1020x880, simplified single-page form (file list,
 target combo, overwrite checkbox, results card with "Abrir").
 
-## Decisions (ADR-001..019 in `DECISIONS.md`)
+## Decisions (ADR-001..021 in `DECISIONS.md`)
 
+- ADR-021 (2026-12-22): native pure-Rust `audio` handler (M4A, M4B input-only, MP3, WAV,
+  FLAC, OGG, WMA) with shared `audioBitrate`/`sampleRate`/`channels` options; codecs,
+  processing, WMA v1 gain workaround, AAC stereo-only decode limitation and test counts
+  detailed in the "Native audio handler" section above and in `DECISIONS.md`.
 - ADR-001/002: Cargo workspace at the repository root with `convert-core`; Preact UI, worker glue and
   `Converter.ts` out of scope until core complete. No Electron.
 - ADR-018 (2026-12-21): repository is a Rust-only port. Upstream web app source, assets, build
