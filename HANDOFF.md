@@ -125,6 +125,8 @@ channels=6` exits 1 with the 2-channel error. GUI release smoke: WAV -> FLAC via
 search, wrote `tone.flac` (19,573 B, FLAC 44.1 kHz mono 1.5 s) and showed "Converted 1
 file!". Work log:
 `C:\Users\Mysticcc\AppData\Local\Temp\opencode\convert-migration\audio-notes.md`.
+Committed as `c9f3a9d` on `feat/audio-m4a`; pushed and PR #6 opened:
+`https://github.com/pepitopro123123/convert-rs/pull/6` (no release created).
 
 ## Status
 
