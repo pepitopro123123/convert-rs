@@ -22,7 +22,7 @@ oxideav-wma = { path = "../vendor/oxideav-wma" }
 png = "0.18"
 regress = "0.12"
 rusty_aac = "2.3.1"
-rusty_flac = "0.6.0"
+rusty_flac = "0.7.1"
 rusty_mp3 = "1.7.1"
 rusty_vorbis = "0.6.0"
 serde = { version = "1", features = ["derive"] }
