@@ -15,7 +15,7 @@ base64-simd = "0.8"
 chrono = "0.4"
 encoding_rs = "0.8"
 indexmap = { version = "2", features = ["serde"] }
-mimalloc = { version = "0.1", default-features = false }
+mimalloc = { version = "3.7", default-features = false }
 ogg = "0.9.2"
 oxideav-core = "0.1"
 oxideav-wma = { path = "../vendor/oxideav-wma" }
